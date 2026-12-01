@@ -26,11 +26,9 @@ deploy:cloudflare:
     - |
       : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID for production}"
       : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN for production}"
-      : "${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID for production}"
     - version_tag="gitlab-$CI_JOB_ID"
     - >-
       pnpm exec wrangler versions upload
       --config dist/server/wrangler.json --keep-vars --tag "$version_tag"
       --var "BETTER_AUTH_URL:$CI_ENVIRONMENT_URL"
-      --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
     - pnpm exec wrangler versions deploy --config dist/server/wrangler.json --version-tag "$version_tag" --yes
