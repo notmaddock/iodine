@@ -3,6 +3,7 @@ allowBuilds:
   lightningcss: true
   "@google/genai": true
   protobufjs: true
+  workerd: true
 minimumReleaseAgeExclude:
   - "@tanstack/ai-anthropic@1.2.4"
   - "@tanstack/ai@1.11.0"
