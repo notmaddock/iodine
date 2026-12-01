@@ -19,3 +19,7 @@ const auth = betterAuth({
 export function handleAuthRequest(request: Request) {
   return auth.handler(request);
 }
+
+export function getAuthSession(request: Request) {
+  return auth.api.getSession({ headers: request.headers });
+}

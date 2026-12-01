@@ -6,3 +6,5 @@ BETTER_AUTH_SECRET=
 # Set the Google OAuth redirect URI to http://localhost:3000/api/auth/callback/google
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+
+MISTRAL_API_KEY=

@@ -5,6 +5,8 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "@fontsource-variable/oxanium";
 
+@source "../node_modules/streamdown/dist/*.js";
+
 :root {
   color-scheme: light dark;
   --background: oklch(0.973 0.0133 286.1503);

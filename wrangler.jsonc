@@ -10,7 +10,11 @@
     "GOOGLE_CLIENT_ID": "",
   },
   "secrets": {
-    "required": ["BETTER_AUTH_SECRET", "GOOGLE_CLIENT_SECRET"],
+    "required": [
+      "BETTER_AUTH_SECRET",
+      "GOOGLE_CLIENT_SECRET",
+      "MISTRAL_API_KEY",
+    ],
   },
   "observability": {
     "enabled": true,
