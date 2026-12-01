@@ -2,7 +2,7 @@
 
 Iodine's architecture is relatively simple as it takes advantage of the TanStack ecosystem:
 
-```mmd
+```mermaid
 flowchart LR
     FE["Frontend (React)"]
     BE["Backend (TanStack Start)"]
