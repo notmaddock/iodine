@@ -30,10 +30,6 @@ export const Route = createRootRoute({
         content: description,
       },
       {
-        name: "theme-color",
-        content: "#120e1c",
-      },
-      {
         property: "og:title",
         content: title,
       },
