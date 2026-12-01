@@ -11,13 +11,13 @@ lint:
     - pnpm run lint
 
 typecheck:
-  extends: .pnpm
+  extends: .pnpm-workerd
   stage: test
   script:
     - pnpm run typecheck
 
 migrations:
-  extends: .pnpm
+  extends: .pnpm-workerd
   stage: test
   script:
     - pnpm exec wrangler d1 migrations apply IODINE_DB --config wrangler.jsonc --local --force

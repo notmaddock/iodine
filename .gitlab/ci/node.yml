@@ -12,3 +12,8 @@
     paths:
       - .pnpm-store/
     policy: pull
+
+.pnpm-workerd:
+  extends: .pnpm
+  # workerd needs the system CA bundle, which the slim image omits
+  image: node:26-bookworm
