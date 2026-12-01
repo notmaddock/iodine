@@ -2,6 +2,8 @@
 
 Iodine is a multi provider AI chat app.
 
+![Landing page](assets/landing.png)
+
 [[_TOC_]]
 
 ## Getting started
