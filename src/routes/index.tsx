@@ -1,6 +1,6 @@
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { AuthButton, SignInGate } from "#/components/auth-controls";
+import { Alert, AlertTitle } from "#/components/ui/alert";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
-import { Button } from "#/components/ui/button";
 import {
   InputGroup,
   InputGroupAddon,
@@ -8,14 +8,37 @@ import {
   InputGroupTextarea,
 } from "#/components/ui/input-group";
 import { Message, MessageContent } from "#/components/ui/message";
+import {
+  useAuth,
+  useGoogleSignInCallback,
+  validateGoogleSignInSearch,
+} from "#/lib/use-auth";
+import { useSessionDraft } from "#/lib/use-session-draft";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUp } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
-export const Route = createFileRoute("/")({ component: Home });
+const oauthDraftKey = "iodine:oauth-draft";
+
+export const Route = createFileRoute("/")({
+  validateSearch: validateGoogleSignInSearch,
+  component: Home,
+});
 
 function Home() {
-  const [draft, setDraft] = useState("");
+  const { signIn } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const clearSignInFailure = useCallback(() => {
+    void navigate({ search: {}, replace: true });
+  }, [navigate]);
+  useGoogleSignInCallback(signIn, clearSignInFailure);
+
+  const { draft, setDraft, saveDraft } = useSessionDraft(oauthDraftKey);
+  const auth = useAuth({
+    callbackURL: "/",
+    errorCallbackURL: "/?signIn=failed",
+    beforeSignInRedirect: saveDraft,
+  });
   const [submitted, setSubmitted] = useState(false);
   const prompt = draft.trim();
 
@@ -25,7 +48,7 @@ function Home() {
         <span className="font-heading text-xl font-semibold select-none">
           Iodine
         </span>
-        <SignInButton />
+        <AuthButton auth={auth} />
       </header>
 
       <main className="grid place-items-center px-4 py-6">
@@ -40,26 +63,15 @@ function Home() {
                 </Bubble>
               </MessageContent>
             </Message>
-            <Alert
-              className="gap-1 px-5 py-4 outline-none"
-              role="group"
-              aria-labelledby="sign-in-gate"
-              aria-describedby="sign-in-description"
-              tabIndex={-1}
-              ref={(element) => {
-                element?.focus();
-              }}
-            >
-              <AlertTitle id="sign-in-gate" className="text-base">
-                Keep the conversation going
-              </AlertTitle>
-              <AlertDescription id="sign-in-description">
-                Sign in to Iodine to get a reply and keep chatting.
-              </AlertDescription>
-              <div className="mt-3">
-                <SignInButton />
-              </div>
-            </Alert>
+            {auth.isSignedIn ? (
+              <Alert>
+                <AlertTitle>TODO</AlertTitle>
+              </Alert>
+            ) : (
+              <SignInGate>
+                <AuthButton auth={auth} />
+              </SignInGate>
+            )}
           </div>
         ) : (
           <form
@@ -109,13 +121,5 @@ function Home() {
         )}
       </main>
     </div>
-  );
-}
-
-function SignInButton() {
-  return (
-    <Button size="lg" className="rounded-full" disabled>
-      Sign in
-    </Button>
   );
 }
