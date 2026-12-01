@@ -15,7 +15,7 @@
     "check": "prettier --check .",
     "typecheck": "pnpm run cf-typegen && tsc",
     "deploy": "pnpm run build && wrangler deploy",
-    "cf-typegen": "wrangler types .wrangler/worker-configuration.d.ts"
+    "cf-typegen": "node -e \"require('node:fs').mkdirSync('.wrangler', { recursive: true })\" && wrangler types .wrangler/worker-configuration.d.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
