@@ -13,3 +13,27 @@ Iodine is live at [iodine.maddock.world](https://iodine.maddock.world) and ready
 ### For development
 
 If you wish to get a development environment set up, clone the repo, fill in `.dev.vars` with your own credentials, and run `pnpm dev`.
+
+## Midterm requirements
+
+### Architecture doc
+
+See [architecture.md](documentation/architecture.md)
+
+### Minimal UI
+
+See screenshots above
+
+### API integration
+
+Integration already works with the Mistral API using TanStack AI.
+
+![](assets/chatting.png)
+
+### README
+
+Here it is!
+
+### Demo
+
+TBD on Thursday, December 3rd.
