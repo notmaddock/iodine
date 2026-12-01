@@ -1,0 +1,14 @@
+.pnpm:
+  image: node:26-bookworm-slim
+  before_script:
+    - npm install --global pnpm@12.23.0
+    - pnpm install --frozen-lockfile --store-dir .pnpm-store
+  cache:
+    key:
+      prefix: node26-pnpm12
+      files:
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+    paths:
+      - .pnpm-store/
+    policy: pull

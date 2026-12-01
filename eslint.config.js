@@ -16,6 +16,9 @@ export default [
   },
   {
     ignores: [
+      ".pnpm-store/",
+      ".wrangler/",
+      "dist/",
       ".output/",
       "eslint.config.js",
       "prettier.config.js",

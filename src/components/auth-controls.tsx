@@ -1,7 +1,8 @@
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import type { AuthControls } from "#/lib/use-auth";
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
+import type { ReactNode } from "react";
 
 export function AuthButton({ auth }: { auth: AuthControls }) {
   const { isSignedIn, isPending, signInWithGoogle, signOut } = auth;
