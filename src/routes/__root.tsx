@@ -1,3 +1,4 @@
+import { AppToaster } from "#/components/app-toaster";
 import {
   HeadContent,
   Link,
@@ -56,6 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <AppToaster />
         {children}
         <TanStackDevtools
           config={{
