@@ -1,1 +1,13 @@
 # Iodine
+
+Iodine is a multi provider AI chat app.
+
+[[_TOC_]]
+
+## Getting started
+
+Iodine is live at [iodine.maddock.world](https://iodine.maddock.world) and ready to try out. Soon, you'll be able to chat using your Jala University account.
+
+### For development
+
+If you wish to get a development environment set up, clone the repo, fill in `.dev.vars` with your own credentials, and run `pnpm dev`.
