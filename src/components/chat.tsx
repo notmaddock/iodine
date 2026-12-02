@@ -29,6 +29,7 @@ import {
   TraceCollapsible,
   TraceCollapsibleContent,
   TraceCollapsibleTrigger,
+  TraceIcon,
   TraceLine,
   TraceTitle,
 } from "#/components/ui/trace";
@@ -37,8 +38,13 @@ import type { ChatModel } from "#/lib/chat-models";
 import type { AuthControls } from "#/lib/use-auth";
 import { cn } from "#/lib/utils";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
-import { ArrowUp, Square } from "lucide-react";
-import { useState } from "react";
+import {
+  ArrowUp,
+  CircleCheckIcon,
+  LoaderCircleIcon,
+  Square,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 
 const connection = fetchServerSentEvents("/api/chat");
@@ -61,6 +67,7 @@ export function Chat({
   const [model, setModel] = useState<ChatModel>(chatModels[0]);
   const [effortIndex, setEffortIndex] = useState(0);
   const [showSignIn, setShowSignIn] = useState(false);
+  const [turnStartedAt, setTurnStartedAt] = useState<number>();
   const effort = model.efforts[effortIndex];
   const prompt = draft.trim();
   const isEmpty = messages.length === 0;
@@ -68,11 +75,11 @@ export function Chat({
   if (showSignIn && !auth.isSignedIn) {
     return (
       <main className="min-h-0 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
-          <Message align="end">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
+          <Message align="end" className="text-base">
             <MessageContent>
               <Bubble align="end" variant="secondary">
-                <BubbleContent className="whitespace-pre-wrap">
+                <BubbleContent className="px-4 py-2.5 text-base whitespace-pre-wrap">
                   {prompt}
                 </BubbleContent>
               </Bubble>
@@ -105,10 +112,16 @@ export function Chat({
         <MessageScrollerProvider autoScroll>
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation">
-              <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-5 px-4 py-6">
+              <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-6 px-4 py-6">
                 {messages.map((message) => {
                   const user = message.role === "user";
-                  const streaming = isLoading && message === messages.at(-1);
+                  const isLast = message === messages.at(-1);
+                  const streaming = isLoading && isLast;
+                  const hasVisiblePart = message.parts.some(
+                    (part) =>
+                      (part.type === "thinking" || part.type === "text") &&
+                      Boolean(part.content),
+                  );
                   const thinking =
                     streaming &&
                     !message.parts.some((part) => part.type === "text");
@@ -118,8 +131,14 @@ export function Chat({
                       messageId={message.id}
                       scrollAnchor={user}
                     >
-                      <Message align={user ? "end" : "start"}>
+                      <Message
+                        align={user ? "end" : "start"}
+                        className="text-base"
+                      >
                         <MessageContent className="gap-3">
+                          {!user && streaming && !hasVisiblePart && (
+                            <ThinkingIndicator />
+                          )}
                           {message.parts.map((part, index) => {
                             if (part.type === "thinking" && part.content) {
                               return (
@@ -127,6 +146,7 @@ export function Chat({
                                   key={index}
                                   text={part.content}
                                   running={thinking}
+                                  startedAt={isLast ? turnStartedAt : undefined}
                                 />
                               );
                             }
@@ -137,7 +157,7 @@ export function Chat({
                                 align="end"
                                 variant="secondary"
                               >
-                                <BubbleContent className="whitespace-pre-wrap">
+                                <BubbleContent className="px-4 py-2.5 text-base whitespace-pre-wrap">
                                   {part.content}
                                 </BubbleContent>
                               </Bubble>
@@ -145,7 +165,7 @@ export function Chat({
                               <Streamdown
                                 key={index}
                                 isAnimating={streaming}
-                                className="min-w-0 break-words"
+                                className="min-w-0 leading-relaxed break-words"
                               >
                                 {part.content}
                               </Streamdown>
@@ -157,11 +177,13 @@ export function Chat({
                   );
                 })}
                 {isLoading && messages.at(-1)?.role === "user" && (
-                  <Trace>
-                    <TraceLine status="running">
-                      <TraceTitle>Waiting for reply</TraceTitle>
-                    </TraceLine>
-                  </Trace>
+                  <MessageScrollerItem messageId="pending-assistant">
+                    <Message align="start" className="text-base">
+                      <MessageContent>
+                        <ThinkingIndicator />
+                      </MessageContent>
+                    </Message>
+                  </MessageScrollerItem>
                 )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
@@ -182,6 +204,7 @@ export function Chat({
             setShowSignIn(true);
             return;
           }
+          setTurnStartedAt(Date.now());
           void sendMessage(prompt, { body: { model: model.id, effort } });
           setDraft("");
         }}
@@ -289,18 +312,78 @@ export function Chat({
   );
 }
 
-function Reasoning({ text, running }: { text: string; running: boolean }) {
+function ThinkingIndicator() {
+  return (
+    <Trace>
+      <TraceLine status="running">
+        <TraceIcon>
+          <LoaderCircleIcon className="animate-spin" />
+        </TraceIcon>
+        <TraceTitle>Thinking</TraceTitle>
+      </TraceLine>
+    </Trace>
+  );
+}
+
+function formatDuration(ms: number) {
+  const totalSeconds = Math.max(1, Math.round(ms / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+}
+
+function Reasoning({
+  text,
+  running,
+  startedAt,
+}: {
+  text: string;
+  running: boolean;
+  startedAt?: number;
+}) {
   const [open, setOpen] = useState<boolean>();
+  const [durationMs, setDurationMs] = useState<number>();
+  const startRef = useRef<number | null>(null);
+  const finishedRef = useRef(false);
+
+  useEffect(() => {
+    if (running) {
+      startRef.current ??= startedAt ?? Date.now();
+      return;
+    }
+    if (!finishedRef.current) {
+      const start = startRef.current ?? startedAt;
+      if (start !== undefined) {
+        setDurationMs(Date.now() - start);
+      }
+      startRef.current = null;
+      finishedRef.current = true;
+    }
+  }, [running, startedAt]);
+
+  const title = running
+    ? "Thinking"
+    : durationMs !== undefined
+      ? `Thought for ${formatDuration(durationMs)}`
+      : "Thought";
 
   return (
     <Trace>
       <TraceCollapsible open={open ?? running} onOpenChange={setOpen}>
         <TraceCollapsibleTrigger>
           <TraceLine status={running ? "running" : undefined}>
-            <TraceTitle>{running ? "Thinking" : "Thought process"}</TraceTitle>
+            <TraceIcon>
+              {running ? (
+                <LoaderCircleIcon className="animate-spin" />
+              ) : (
+                <CircleCheckIcon />
+              )}
+            </TraceIcon>
+            <TraceTitle>{title}</TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className="whitespace-pre-wrap break-words">
+        <TraceCollapsibleContent className="text-sm whitespace-pre-wrap">
           {text}
         </TraceCollapsibleContent>
       </TraceCollapsible>
