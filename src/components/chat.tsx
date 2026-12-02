@@ -35,6 +35,7 @@ import {
 import { chatModels, effortLabels } from "#/lib/chat-models";
 import type { ChatModel } from "#/lib/chat-models";
 import type { AuthControls } from "#/lib/use-auth";
+import { cn } from "#/lib/utils";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
 import { ArrowUp, Square } from "lucide-react";
 import { useState } from "react";
@@ -62,10 +63,45 @@ export function Chat({
   const [showSignIn, setShowSignIn] = useState(false);
   const effort = model.efforts[effortIndex];
   const prompt = draft.trim();
+  const isEmpty = messages.length === 0;
+
+  if (showSignIn && !auth.isSignedIn) {
+    return (
+      <main className="min-h-0 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
+          <Message align="end">
+            <MessageContent>
+              <Bubble align="end" variant="secondary">
+                <BubbleContent className="whitespace-pre-wrap">
+                  {prompt}
+                </BubbleContent>
+              </Bubble>
+            </MessageContent>
+          </Message>
+          <SignInGate>
+            <AuthButton auth={auth} />
+          </SignInGate>
+        </div>
+      </main>
+    );
+  }
 
   return (
-    <main className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]">
-      {messages.length > 0 ? (
+    <main
+      className={cn(
+        "grid min-h-0 transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
+        isEmpty
+          ? "grid-rows-[minmax(0,1fr)_auto_1fr]"
+          : "grid-rows-[minmax(0,1fr)_auto_0fr]",
+      )}
+    >
+      {isEmpty ? (
+        <div className="flex min-h-0 items-end justify-center px-4 pb-6">
+          <h1 className="text-center text-3xl font-semibold tracking-tight">
+            What can I help with?
+          </h1>
+        </div>
+      ) : (
         <MessageScrollerProvider autoScroll>
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation">
@@ -132,22 +168,13 @@ export function Chat({
             <MessageScrollerButton />
           </MessageScroller>
         </MessageScrollerProvider>
-      ) : (
-        <div className="grid place-items-center px-4">
-          {showSignIn ? (
-            <SignInGate>
-              <AuthButton auth={auth} />
-            </SignInGate>
-          ) : (
-            <h1 className="text-center text-3xl font-semibold tracking-tight">
-              What can I help with?
-            </h1>
-          )}
-        </div>
       )}
 
       <form
-        className="mx-auto grid w-full max-w-2xl gap-2 px-4 pb-4 sm:pb-6"
+        className={cn(
+          "mx-auto grid w-full max-w-2xl gap-2 px-4 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
+          !isEmpty && "pb-4 sm:pb-6",
+        )}
         onSubmit={(event) => {
           event.preventDefault();
           if (!prompt || isLoading || auth.isPending) return;
@@ -170,6 +197,7 @@ export function Chat({
           <InputGroupTextarea
             aria-label="Prompt"
             placeholder="Ask anything"
+            autoFocus
             rows={1}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -255,6 +283,8 @@ export function Chat({
           </InputGroupAddon>
         </InputGroup>
       </form>
+
+      <div aria-hidden="true" className="min-h-0 overflow-hidden" />
     </main>
   );
 }

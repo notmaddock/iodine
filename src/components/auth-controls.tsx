@@ -1,7 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import type { AuthControls } from "#/lib/use-auth";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 
 export function AuthButton({ auth }: { auth: AuthControls }) {
@@ -24,25 +24,30 @@ export function AuthButton({ auth }: { auth: AuthControls }) {
 export function SignInGate({ children }: { children: ReactNode }) {
   const titleId = useId();
   const descriptionId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    containerRef.current?.focus();
+  }, []);
 
   return (
     <Alert
-      className="gap-1 px-5 py-4 outline-none"
+      className="flex w-full max-w-2xl flex-col gap-4 rounded-3xl px-6 py-5 shadow-sm outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none sm:flex-row sm:items-center sm:justify-between"
       role="group"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       tabIndex={-1}
-      ref={(element) => {
-        element?.focus();
-      }}
+      ref={containerRef}
     >
-      <AlertTitle id={titleId} className="text-base">
-        Keep the conversation going
-      </AlertTitle>
-      <AlertDescription id={descriptionId}>
-        Sign in to Iodine to continue.
-      </AlertDescription>
-      <div className="mt-3">{children}</div>
+      <div className="grid gap-1">
+        <AlertTitle id={titleId} className="text-base">
+          Keep the conversation going
+        </AlertTitle>
+        <AlertDescription id={descriptionId}>
+          Sign in to Iodine to continue.
+        </AlertDescription>
+      </div>
+      <div className="shrink-0">{children}</div>
     </Alert>
   );
 }
