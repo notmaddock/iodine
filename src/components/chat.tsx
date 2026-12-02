@@ -1,4 +1,5 @@
 import { AuthButton, SignInGate } from "#/components/auth-controls";
+import { MarkdownCode } from "#/components/code-block";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import {
@@ -48,6 +49,7 @@ import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 
 const connection = fetchServerSentEvents("/api/chat");
+const markdownComponents = { code: MarkdownCode };
 
 export function Chat({
   auth,
@@ -165,6 +167,10 @@ export function Chat({
                               <Streamdown
                                 key={index}
                                 isAnimating={streaming}
+                                components={markdownComponents}
+                                codeBlockMaxHeight={0}
+                                tableMaxHeight={0}
+                                lineNumbers={false}
                                 className="min-w-0 leading-relaxed break-words"
                               >
                                 {part.content}
