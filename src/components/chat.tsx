@@ -1,4 +1,4 @@
-import { AuthButton, SignInGate } from "#/components/auth-controls";
+import { SignInButton, SignInGate } from "#/components/auth-controls";
 import { MarkdownCode } from "#/components/code-block";
 import { ModelSelector } from "#/components/model-selector";
 import { Alert, AlertDescription } from "#/components/ui/alert";
@@ -81,7 +81,7 @@ export function Chat({
             </MessageContent>
           </Message>
           <SignInGate>
-            <AuthButton auth={auth} />
+            <SignInButton auth={auth} />
           </SignInGate>
         </div>
       </main>

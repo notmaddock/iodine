@@ -1,4 +1,5 @@
 import { AppToaster } from "#/components/app-toaster";
+import { themeInitScript } from "#/lib/theme";
 import {
   HeadContent,
   Link,
@@ -52,8 +53,9 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <HeadContent />
       </head>
       <body>

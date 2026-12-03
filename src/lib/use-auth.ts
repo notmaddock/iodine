@@ -2,7 +2,14 @@ import { authClient } from "#/lib/auth-client";
 import { useEffect, useTransition } from "react";
 import { toast } from "sonner";
 
+export interface AuthUser {
+  name: string;
+  email: string;
+  image?: string | null;
+}
+
 export interface AuthControls {
+  user: AuthUser | null;
   isSignedIn: boolean;
   isPending: boolean;
   signInWithGoogle: () => void;
@@ -54,28 +61,37 @@ export function useAuth({
     });
   }
 
+  const user: AuthUser | null = session?.user
+    ? {
+        name: session.user.name,
+        email: session.user.email,
+        image: session.user.image,
+      }
+    : null;
+
   return {
-    isSignedIn: Boolean(session),
+    user,
+    isSignedIn: Boolean(user),
     isPending: sessionPending || authPending,
     signInWithGoogle,
     signOut,
   };
 }
 
-export function validateGoogleSignInSearch(search: Record<string, unknown>): {
+export function validateSignInSearch(search: Record<string, unknown>): {
   signIn?: "failed";
 } {
   return search.signIn === "failed" ? { signIn: "failed" } : {};
 }
 
-export function useGoogleSignInCallback(
+export function useSignInCallback(
   signIn: "failed" | undefined,
   clearFailure: () => void,
 ) {
   useEffect(() => {
     if (signIn === "failed") {
-      toast.error("Google sign-in didn’t complete. Try again.", {
-        id: "google-sign-in-callback",
+      toast.error("Sign-in didn’t complete. Try again.", {
+        id: "sign-in-callback",
       });
       clearFailure();
     }
