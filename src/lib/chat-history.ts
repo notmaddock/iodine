@@ -1,4 +1,4 @@
-import type { UIMessage } from "@tanstack/ai";
+import { z } from "zod";
 
 export interface ChatSummary {
   id: string;
@@ -6,14 +6,29 @@ export interface ChatSummary {
   updatedAt: number;
 }
 
+export const chatId = z.uuid();
+export const chatOwner = z.object({ userId: z.string().min(1) });
+export const transcript = z
+  .array(
+    z.object({
+      id: z.string().min(1),
+      role: z.enum(["user", "assistant"]),
+      parts: z.array(
+        z.object({ type: z.enum(["text", "thinking"]), content: z.string() }),
+      ),
+    }),
+  )
+  .min(1);
+
+export const saveChatInput = chatOwner.extend({
+  id: chatId,
+  revision: chatId,
+  previousRevision: chatId.nullable(),
+  messages: transcript,
+});
+
 export interface SavedChat {
   id: string;
-  messages: UIMessage[];
+  messages: z.output<typeof transcript>;
   revision: string;
-}
-
-export async function readChatHistory<T>(url: string, signal?: AbortSignal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error("Couldn’t load chat history.");
-  return (await response.json()) as T;
 }

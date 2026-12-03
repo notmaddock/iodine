@@ -18,15 +18,16 @@ export interface AuthControls {
 }
 
 export function useAuth({
+  user,
   callbackURL,
   errorCallbackURL,
   beforeSignInRedirect,
 }: {
+  user: AuthUser | null;
   callbackURL: string;
   errorCallbackURL: string;
   beforeSignInRedirect?: () => void;
 }): AuthControls {
-  const { data: session, isPending: sessionPending } = authClient.useSession();
   const [authPending, startAuthTransition] = useTransition();
 
   function signInWithGoogle() {
@@ -54,7 +55,10 @@ export function useAuth({
     startAuthTransition(async () => {
       try {
         const { error } = await authClient.signOut();
-        if (!error) return;
+        if (!error) {
+          window.location.reload();
+          return;
+        }
       } catch {
         // A network error uses the same retry path as an auth error.
       }
@@ -62,19 +66,10 @@ export function useAuth({
     });
   }
 
-  const user: AuthUser | null = session?.user
-    ? {
-        id: session.user.id,
-        name: session.user.name,
-        email: session.user.email,
-        image: session.user.image,
-      }
-    : null;
-
   return {
     user,
     isSignedIn: Boolean(user),
-    isPending: sessionPending || authPending,
+    isPending: authPending,
     signInWithGoogle,
     signOut,
   };

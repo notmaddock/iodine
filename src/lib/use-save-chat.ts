@@ -1,3 +1,5 @@
+import { saveChat } from "#/lib/chat-history.functions";
+import { transcript as transcriptSchema } from "#/lib/chat-history";
 import type { ChatSummary } from "#/lib/chat-history";
 import type { UIMessage } from "@tanstack/ai";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +28,7 @@ export function useSaveChat({
 
   useEffect(() => {
     if (!userId || isLoading || messages.length === 0) return;
+    const owner = userId;
     const transcript = JSON.stringify(messages);
     if (transcript === savedTranscript.current) return;
 
@@ -39,32 +42,37 @@ export function useSaveChat({
     let current = true;
     async function persist() {
       try {
-        const response = await fetch("/api/chat-history", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const parsed = transcriptSchema.safeParse(messages);
+        if (!parsed.success) {
+          throw new Error("This chat contains messages that can’t be saved.");
+        }
+        const result = await saveChat({
+          data: {
             id: threadId,
-            userId,
-            messages,
+            userId: owner,
+            messages: parsed.data,
             revision,
             previousRevision: previousRevision.current,
-          }),
+          },
         });
-        if (response.status === 409) {
+        if (result.status === "conflict") {
           throw new Error(
             "This chat changed elsewhere. Reopen it from the sidebar.",
           );
         }
-        if (response.status === 413) {
+        if (result.status === "too-large") {
           throw new Error("This chat is too large to save.");
         }
-        if (!response.ok)
+        if (result.status === "unauthorized") {
+          throw new Error("Your session changed. Sign in again to save chats.");
+        }
+        if (result.status !== "saved") {
           throw new Error("Couldn’t save this chat. Try again.");
-        const summary = await response.json<ChatSummary>();
+        }
         if (!current) return;
         previousRevision.current = revision;
         savedTranscript.current = transcript;
-        onSaved(summary);
+        onSaved(result.chat);
       } catch (saveFailure) {
         if (current) {
           setSaveError(

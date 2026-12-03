@@ -21,5 +21,12 @@ export function handleAuthRequest(request: Request) {
 }
 
 export function getAuthSession(request: Request) {
-  return auth.api.getSession({ headers: request.headers });
+  return auth.api.getSession({
+    headers: request.headers,
+    query: { disableRefresh: true },
+  });
+}
+
+export function readAuthSession(request: Request) {
+  return auth.api.getSession({ headers: request.headers, returnHeaders: true });
 }

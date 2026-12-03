@@ -2,7 +2,8 @@ import { IodineLogo } from "#/components/iodine-logo";
 import { ChatSidebar } from "#/components/chat-sidebar";
 import { Chat } from "#/components/chat";
 import { SidebarTrigger, useSidebar } from "#/components/ui/sidebar";
-import { readChatHistory } from "#/lib/chat-history";
+import { getChat } from "#/lib/chat-history.functions";
+import { useRouter } from "@tanstack/react-router";
 import type { ChatSummary, SavedChat } from "#/lib/chat-history";
 import type { AuthControls } from "#/lib/use-auth";
 import { Button } from "#/components/ui/button";
@@ -29,10 +30,12 @@ const defaultChatWidth = chatWidths[1];
 
 export function ChatWorkspace({
   auth,
+  initialHistory,
   draft,
   setDraft,
 }: {
   auth: AuthControls;
+  initialHistory: ChatSummary[] | null;
   draft: string;
   setDraft: (value: string) => void;
 }) {
@@ -61,11 +64,26 @@ export function ChatWorkspace({
     }
   }
 
-  const [history, setHistory] = useState<ChatSummary[]>([]);
-  const [historyStatus, setHistoryStatus] = useState<
-    "loading" | "ready" | "error"
-  >("loading");
-  const [historyAttempt, setHistoryAttempt] = useState(0);
+  const router = useRouter();
+  const [retryingHistory, setRetryingHistory] = useState(false);
+  const [savedSummaries, setSavedSummaries] = useState<ChatSummary[]>([]);
+  const summariesById = new Map(
+    (initialHistory ?? []).map((chat) => [chat.id, chat]),
+  );
+  for (const chat of savedSummaries) {
+    const loaded = summariesById.get(chat.id);
+    if (!loaded || chat.updatedAt >= loaded.updatedAt) {
+      summariesById.set(chat.id, chat);
+    }
+  }
+  const history = [...summariesById.values()].sort(
+    (a, b) => b.updatedAt - a.updatedAt,
+  );
+  const historyStatus = retryingHistory
+    ? "loading"
+    : initialHistory
+      ? "ready"
+      : "error";
   const [active, setActive] = useState<{ key: number; savedChat?: SavedChat }>({
     key: 0,
   });
@@ -75,42 +93,32 @@ export function ChatWorkspace({
   const busy = opening || chatBusy;
   const { isMobile, open } = useSidebar();
 
-  useEffect(() => {
-    if (!auth.isSignedIn) return;
-    const controller = new AbortController();
-    void readChatHistory<ChatSummary[]>("/api/chat-history", controller.signal)
-      .then((loaded) => {
-        if (controller.signal.aborted) return;
-        setHistory((current) => {
-          const existing = new Set(current.map(({ id }) => id));
-          return [
-            ...current,
-            ...loaded.filter(({ id }) => !existing.has(id)),
-          ].sort((a, b) => b.updatedAt - a.updatedAt);
-        });
-        setHistoryStatus("ready");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setHistoryStatus("error");
-      });
-    return () => controller.abort();
-  }, [auth.isSignedIn, historyAttempt]);
+  async function retryHistory() {
+    setRetryingHistory(true);
+    try {
+      await router.invalidate({ sync: true });
+    } finally {
+      setRetryingHistory(false);
+    }
+  }
 
   const onSaved = useCallback((summary: ChatSummary) => {
     setSelectedId(summary.id);
-    setHistory((current) => [
+    setSavedSummaries((current) => [
       summary,
       ...current.filter(({ id }) => id !== summary.id),
     ]);
   }, []);
 
   async function openChat(id: string) {
-    if (busy) return false;
+    if (busy || !auth.user) return false;
     setOpening(true);
     try {
-      const savedChat = await readChatHistory<SavedChat>(
-        `/api/chat-history?id=${encodeURIComponent(id)}`,
-      );
+      const savedChat = await getChat({ data: { id, userId: auth.user.id } });
+      if (!savedChat) {
+        toast.error("This chat is no longer available.");
+        return false;
+      }
       setDraft("");
       setActive(({ key }) => ({ key: key + 1, savedChat }));
       setSelectedId(id);
@@ -137,10 +145,7 @@ export function ChatWorkspace({
           setSelectedId(undefined);
         }}
         onOpenChat={openChat}
-        onRetryHistory={() => {
-          setHistoryStatus("loading");
-          setHistoryAttempt(historyAttempt + 1);
-        }}
+        onRetryHistory={() => void retryHistory()}
       />
       <div className="grid min-w-0 flex-1 grid-rows-[4rem_minmax(0,1fr)]">
         <header className="flex items-center justify-between px-4 sm:px-6">
