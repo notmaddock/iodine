@@ -1,5 +1,6 @@
 import { SignInButton, SignInGate } from "#/components/auth-controls";
 import { MarkdownCode } from "#/components/code-block";
+import { MessageActions } from "#/components/message-actions";
 import { ModelSelector } from "#/components/model-selector";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
@@ -29,6 +30,8 @@ import {
 } from "#/components/ui/trace";
 import { chatModels } from "#/lib/chat-models";
 import type { ChatModel } from "#/lib/chat-models";
+import { measureChatThroughput } from "#/lib/chat-throughput";
+import type { ChatThroughput } from "#/lib/chat-throughput";
 import type { AuthControls } from "#/lib/use-auth";
 import { cn } from "#/lib/utils";
 import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
@@ -48,16 +51,32 @@ export function Chat({
   auth,
   draft,
   setDraft,
+  widthClassName,
 }: {
   auth: AuthControls;
   draft: string;
   setDraft: (draft: string) => void;
+  widthClassName: string;
 }) {
   const [threadId] = useState(() => crypto.randomUUID());
+  const measurement = useRef<ReturnType<typeof measureChatThroughput>>(null);
+  const [throughputByMessage, setThroughputByMessage] = useState<
+    Partial<Record<string, ChatThroughput>>
+  >({});
   const { messages, sendMessage, stop, isLoading, error } = useChat({
     connection,
     threadId,
     queue: "drop",
+    onChunk: (chunk) => measurement.current?.record(chunk, performance.now()),
+    onFinish: (message) => {
+      if (!measurement.current) return;
+      const throughput = measurement.current.finish(performance.now());
+      measurement.current = null;
+      setThroughputByMessage((previous) => ({
+        ...previous,
+        [message.id]: throughput,
+      }));
+    },
   });
   const [model, setModel] = useState<ChatModel>(chatModels[0]);
   const [effortIndex, setEffortIndex] = useState(0);
@@ -70,7 +89,12 @@ export function Chat({
   if (showSignIn && !auth.isSignedIn) {
     return (
       <main className="min-h-0 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
+        <div
+          className={cn(
+            "mx-auto flex w-full flex-col gap-6 px-4 py-6",
+            widthClassName,
+          )}
+        >
           <Message align="end" className="text-base">
             <MessageContent>
               <Bubble align="end" variant="secondary">
@@ -106,12 +130,25 @@ export function Chat({
       ) : (
         <MessageScrollerProvider autoScroll>
           <MessageScroller>
-            <MessageScrollerViewport aria-label="Conversation">
-              <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-6 px-4 py-6">
+            <MessageScrollerViewport
+              aria-label="Conversation"
+              className="outline-none"
+            >
+              <MessageScrollerContent
+                className={cn("mx-auto w-full gap-6 px-4 py-6", widthClassName)}
+              >
                 {messages.map((message) => {
                   const user = message.role === "user";
                   const isLast = message === messages.at(-1);
                   const streaming = isLoading && isLast;
+                  const reply = user
+                    ? ""
+                    : message.parts
+                        .flatMap((part) =>
+                          part.type === "text" ? [part.content] : [],
+                        )
+                        .join("\n\n");
+                  const throughput = throughputByMessage[message.id];
                   const hasVisiblePart = message.parts.some(
                     (part) =>
                       (part.type === "thinking" || part.type === "text") &&
@@ -170,6 +207,12 @@ export function Chat({
                               </Streamdown>
                             );
                           })}
+                          {!user && !streaming && (reply || throughput) && (
+                            <MessageActions
+                              text={reply}
+                              throughput={throughput}
+                            />
+                          )}
                         </MessageContent>
                       </Message>
                     </MessageScrollerItem>
@@ -204,6 +247,7 @@ export function Chat({
             return;
           }
           setTurnStartedAt(Date.now());
+          measurement.current = measureChatThroughput(performance.now());
           void sendMessage(prompt, { body: { model: model.id, effort } });
           setDraft("");
         }}

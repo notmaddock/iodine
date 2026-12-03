@@ -216,7 +216,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
 
   return (
     <Alert
-      className="flex w-full max-w-2xl flex-col gap-4 rounded-3xl px-6 py-5 shadow-sm outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none sm:flex-row sm:items-center sm:justify-between"
+      className="flex w-full flex-col gap-4 rounded-3xl px-6 py-5 shadow-sm outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-200 motion-reduce:animate-none sm:flex-row sm:items-center sm:justify-between"
       role="group"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
