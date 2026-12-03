@@ -1,5 +1,6 @@
 import { AuthButton, SignInGate } from "#/components/auth-controls";
 import { MarkdownCode } from "#/components/code-block";
+import { ModelSelector } from "#/components/model-selector";
 import { Alert, AlertDescription } from "#/components/ui/alert";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import {
@@ -18,14 +19,6 @@ import {
   MessageScrollerViewport,
 } from "#/components/ui/message-scroller";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "#/components/ui/select";
-import { Slider } from "#/components/ui/slider";
-import {
   Trace,
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -34,7 +27,7 @@ import {
   TraceLine,
   TraceTitle,
 } from "#/components/ui/trace";
-import { chatModels, effortLabels } from "#/lib/chat-models";
+import { chatModels } from "#/lib/chat-models";
 import type { ChatModel } from "#/lib/chat-models";
 import type { AuthControls } from "#/lib/use-auth";
 import { cn } from "#/lib/utils";
@@ -242,55 +235,27 @@ export function Chat({
             }}
             className="max-h-40 min-h-0 px-4 py-3 text-base md:text-base"
           />
-          <InputGroupAddon align="block-end" className="flex-wrap px-3">
-            <Select
-              value={model.id}
-              onValueChange={(id) => {
-                const next = chatModels.find((item) => item.id === id);
-                if (next) {
-                  setModel(next);
-                  setEffortIndex(0);
-                }
+          <InputGroupAddon
+            align="block-end"
+            className="justify-end gap-1.5 px-3"
+          >
+            <ModelSelector
+              model={model}
+              effortIndex={effortIndex}
+              onModelChange={(next) => {
+                setModel(next);
+                const matchingIndex = next.efforts.indexOf(effort as never);
+                setEffortIndex(matchingIndex >= 0 ? matchingIndex : 0);
               }}
-            >
-              <SelectTrigger size="sm" aria-label="Model">
-                <SelectValue>{model.label}</SelectValue>
-              </SelectTrigger>
-              <SelectContent
-                side="top"
-                align="start"
-                alignItemWithTrigger={false}
-              >
-                {chatModels.map(({ id, label }) => (
-                  <SelectItem key={id} value={id}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="grid w-24 gap-1 text-xs text-muted-foreground">
-              <span>Effort: {effortLabels[effort]}</span>
-              <Slider
-                value={[effortIndex]}
-                min={0}
-                max={model.efforts.length - 1}
-                onValueChange={(value) =>
-                  setEffortIndex(typeof value === "number" ? value : value[0])
-                }
-                thumbProps={{
-                  "aria-label": "Reasoning effort",
-                  getAriaValueText: (_formatted, value) =>
-                    effortLabels[model.efforts[value]],
-                }}
-              />
-            </div>
+              onEffortChange={setEffortIndex}
+            />
             {isLoading ? (
               <InputGroupButton
                 key="stop"
                 type="button"
                 variant="default"
                 size="icon-sm"
-                className="ml-auto rounded-full"
+                className="rounded-full"
                 aria-label="Stop generating"
                 onClick={stop}
               >
@@ -302,7 +267,7 @@ export function Chat({
                 type="submit"
                 variant="default"
                 size="icon-sm"
-                className="ml-auto rounded-full"
+                className="rounded-full"
                 aria-label="Send message"
                 disabled={!prompt || auth.isPending}
               >
