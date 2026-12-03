@@ -1,3 +1,4 @@
+import { AnimatedHeight } from "#/components/animated-height";
 import { Button } from "#/components/ui/button";
 import {
   Popover,
@@ -9,43 +10,13 @@ import { chatModels, effortLabels } from "#/lib/chat-models";
 import type { ChatModel } from "#/lib/chat-models";
 import { cn } from "#/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 type View = "slider" | "models";
 
 const sortedModels = [...chatModels].sort((a, b) =>
   a.label.localeCompare(b.label),
 );
-
-function AnimatedHeight({ children }: { children: React.ReactNode }) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number>();
-
-  useLayoutEffect(() => {
-    const element = contentRef.current;
-    if (!element) return;
-
-    const updateHeight = () => {
-      setHeight(element.getBoundingClientRect().height);
-    };
-
-    updateHeight();
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div
-      className="w-full overflow-hidden transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-      style={height !== undefined ? { height } : undefined}
-    >
-      <div ref={contentRef} className="min-w-0">
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export function ModelSelector({
   model,

@@ -12,7 +12,7 @@ Iodine is live at [iodine.maddock.world](https://iodine.maddock.world) and ready
 
 ### For development
 
-If you wish to get a development environment set up, clone the repo, fill in `.dev.vars` with your own credentials, and run `pnpm dev`.
+If you wish to get a development environment set up, clone the repo, fill in `.dev.vars` with your own credentials, apply the local D1 migrations with `pnpm exec wrangler d1 migrations apply IODINE_DB --local`, and run `pnpm dev`.
 
 ## Midterm requirements
 

@@ -3,6 +3,7 @@ import { useEffect, useTransition } from "react";
 import { toast } from "sonner";
 
 export interface AuthUser {
+  id: string;
   name: string;
   email: string;
   image?: string | null;
@@ -63,6 +64,7 @@ export function useAuth({
 
   const user: AuthUser | null = session?.user
     ? {
+        id: session.user.id,
         name: session.user.name,
         email: session.user.email,
         image: session.user.image,
