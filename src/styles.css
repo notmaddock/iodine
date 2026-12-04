@@ -233,6 +233,8 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-color: var(--muted-foreground) transparent;
+    scrollbar-width: thin;
   }
   ::selection {
     @apply bg-primary text-primary-foreground;

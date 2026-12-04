@@ -60,7 +60,7 @@ export function CodeBlock({
           )}
         </button>
       </div>
-      <div className="scrollbar-thin overflow-x-auto px-4 pt-1 pb-4">
+      <div className="overflow-x-auto px-4 pt-1 pb-4">
         <pre className="m-0 bg-transparent font-mono text-[0.875rem] leading-6 text-foreground">
           {highlightedHtml !== null ? (
             <code
