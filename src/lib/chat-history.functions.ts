@@ -5,6 +5,7 @@ import {
   chatOwner,
   manageChatInput,
   openingPromptTitle,
+  pinChatInput,
   renameChatInput,
   saveChatInput,
   transcript,
@@ -25,7 +26,7 @@ export const listChats = createServerFn({ method: "GET" })
     if (!(await isCurrentUser(userId))) return null;
 
     const { results } = await env.IODINE_DB.prepare(
-      "SELECT id, title, updated_at AS updatedAt FROM chat WHERE user_id = ? ORDER BY updated_at DESC, id",
+      "SELECT id, title, updated_at AS updatedAt, pinned_at AS pinnedAt FROM chat WHERE user_id = ? ORDER BY updated_at DESC, id",
     )
       .bind(userId)
       .all<ChatSummary>();
@@ -86,7 +87,7 @@ export const saveChat = createServerFn({ method: "POST" })
                            THEN chat.updated_at ELSE excluded.updated_at END
        WHERE (chat.revision = ? AND chat.revision <> excluded.revision)
           OR (chat.revision = excluded.revision AND chat.messages = excluded.messages)
-       RETURNING id, title, updated_at AS updatedAt`,
+       RETURNING id, title, updated_at AS updatedAt, pinned_at AS pinnedAt`,
       )
         .bind(
           userId,
@@ -119,7 +120,7 @@ export const renameChat = createServerFn({ method: "POST" })
     if (!(await isCurrentUser(userId))) return null;
 
     return env.IODINE_DB.prepare(
-      "UPDATE chat SET title = ? WHERE user_id = ? AND id = ? RETURNING id, title, updated_at AS updatedAt",
+      "UPDATE chat SET title = ? WHERE user_id = ? AND id = ? RETURNING id, title, updated_at AS updatedAt, pinned_at AS pinnedAt",
     )
       .bind(title, userId, id)
       .first<ChatSummary>();
@@ -134,4 +135,19 @@ export const deleteChat = createServerFn({ method: "POST" })
       .bind(userId, id)
       .run();
     return true;
+  });
+
+export const setChatPinned = createServerFn({ method: "POST" })
+  .validator(pinChatInput)
+  .handler(async ({ data: { id, userId, pinned } }) => {
+    if (!(await isCurrentUser(userId))) return null;
+
+    return env.IODINE_DB.prepare(
+      `UPDATE chat
+       SET pinned_at = CASE WHEN ? THEN COALESCE(pinned_at, ?) ELSE NULL END
+       WHERE user_id = ? AND id = ?
+       RETURNING id, title, updated_at AS updatedAt, pinned_at AS pinnedAt`,
+    )
+      .bind(pinned ? 1 : 0, Date.now(), userId, id)
+      .first<ChatSummary>();
   });

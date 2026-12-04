@@ -1,4 +1,8 @@
-import { deleteChat, renameChat } from "#/lib/chat-history.functions";
+import {
+  deleteChat,
+  renameChat,
+  setChatPinned,
+} from "#/lib/chat-history.functions";
 import { IodineLogo } from "#/components/iodine-logo";
 import { ChatSidebar } from "#/components/chat-sidebar";
 import { Chat } from "#/components/chat";
@@ -145,13 +149,17 @@ export function ChatWorkspace({
 
   const clearPendingChat = useCallback(() => setPendingChat(undefined), []);
 
+  const updateSummary = useCallback((summary: ChatSummary) => {
+    setSavedSummaries((current) => [
+      summary,
+      ...current.filter(({ id }) => id !== summary.id),
+    ]);
+  }, []);
+
   const onSaved = useCallback(
     (summary: ChatSummary) => {
       setPendingChat(undefined);
-      setSavedSummaries((current) => [
-        summary,
-        ...current.filter(({ id }) => id !== summary.id),
-      ]);
+      updateSummary(summary);
       if (summary.id === draftId && !navigationId) {
         void router.navigate({
           to: "/c/$chatId",
@@ -160,7 +168,7 @@ export function ChatWorkspace({
         });
       }
     },
-    [draftId, navigationId, router],
+    [draftId, navigationId, router, updateSummary],
   );
 
   async function renameSavedChat(id: string, title: string) {
@@ -169,10 +177,16 @@ export function ChatWorkspace({
       data: { id, title, userId: auth.user.id },
     });
     if (!summary) throw new Error("Chat unavailable.");
-    setSavedSummaries((current) => [
-      summary,
-      ...current.filter((chat) => chat.id !== id),
-    ]);
+    updateSummary(summary);
+  }
+
+  async function pinSavedChat(id: string, pinned: boolean) {
+    if (!auth.user) throw new Error("Sign in to pin a chat.");
+    const summary = await setChatPinned({
+      data: { id, pinned, userId: auth.user.id },
+    });
+    if (!summary) throw new Error("Chat unavailable.");
+    updateSummary(summary);
   }
 
   async function deleteSavedChat(id: string) {
@@ -203,6 +217,7 @@ export function ChatWorkspace({
         pendingId={pending?.naming ? pending.id : undefined}
         unsavedId={pending?.id}
         onRename={renameSavedChat}
+        onPin={pinSavedChat}
         onDelete={deleteSavedChat}
         busy={busy}
         onNewChat={() => {

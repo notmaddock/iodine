@@ -25,7 +25,7 @@ import {
 } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
 import { chatTitle } from "#/lib/chat-history";
-import { PencilIcon, Trash2Icon } from "lucide-react";
+import { PencilIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -34,12 +34,16 @@ export function ChatSidebarActions({
   children,
   title,
   disabled,
+  pinned,
+  onPin,
   onRename,
   onDelete,
 }: {
   children: ReactNode;
   title: string;
   disabled: boolean;
+  pinned: boolean;
+  onPin: () => Promise<void>;
   onRename: (title: string) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
@@ -76,7 +80,21 @@ export function ChatSidebarActions({
         <ContextMenuTrigger ref={rowRef}>{children}</ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem
-            disabled={disabled}
+            disabled={disabled || submitting}
+            onClick={() =>
+              void submit(
+                onPin,
+                pinned
+                  ? "Couldn’t unpin this chat."
+                  : "Couldn’t pin this chat.",
+              )
+            }
+          >
+            {pinned ? <PinOffIcon /> : <PinIcon />}
+            {pinned ? "Unpin" : "Pin"}
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={disabled || submitting}
             onClick={() => {
               setName(title);
               setAction("rename");
@@ -86,7 +104,7 @@ export function ChatSidebarActions({
             Rename
           </ContextMenuItem>
           <ContextMenuItem
-            disabled={disabled}
+            disabled={disabled || submitting}
             variant="destructive"
             onClick={() => setAction("delete")}
           >

@@ -4,6 +4,7 @@ export interface ChatSummary {
   id: string;
   title: string;
   updatedAt: number;
+  pinnedAt: number | null;
 }
 
 export const chatTitleEvent = "iodine.chat-title";
@@ -27,6 +28,7 @@ export const chatId = z.uuid();
 export const chatOwner = z.object({ userId: z.string().min(1) });
 export const manageChatInput = chatOwner.extend({ id: chatId });
 export const renameChatInput = manageChatInput.extend({ title: chatTitle });
+export const pinChatInput = manageChatInput.extend({ pinned: z.boolean() });
 export const transcript = z
   .array(
     z.object({

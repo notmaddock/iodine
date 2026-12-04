@@ -194,6 +194,7 @@ export function Chat({
                 id: threadId,
                 title: title ?? openingPromptTitle(firstPrompt || prompt),
                 updatedAt: Date.now(),
+                pinnedAt: null,
               },
               requestTitle,
             );
