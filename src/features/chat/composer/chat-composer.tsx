@@ -17,7 +17,7 @@ import {
 import type { ChatModel } from "#/features/chat/chat-models";
 import { cn } from "#/lib/utils";
 import { ArrowUp, Paperclip, Plus, Square } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useChatAttachments } from "#/features/chat/composer/use-chat-attachments";
 import type { HistoryAttachment } from "#/features/chat/composer/use-chat-attachments";
 
@@ -53,6 +53,8 @@ export function ChatComposer({
   const effort = model.efforts[effortIndex];
   const prompt = draft.trim();
   const fileInput = useRef<HTMLInputElement>(null);
+  const fileDragDepth = useRef(0);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const {
     attachments,
     reading,
@@ -65,6 +67,7 @@ export function ChatComposer({
   } = useChatAttachments(model, historyAttachments, disabled || isLoading);
   const canSend =
     Boolean(prompt || attachments.length) && !reading && !disabled;
+  const canAttach = !disabled && !isLoading && !reading;
 
   return (
     <form
@@ -90,7 +93,38 @@ export function ChatComposer({
           void addFiles(files);
         }}
       />
-      <InputGroup className="rounded-3xl border-border bg-card shadow-sm">
+      <InputGroup
+        className="rounded-3xl border-border bg-card shadow-sm"
+        onDragEnter={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          fileDragDepth.current++;
+          setIsDraggingFiles(true);
+        }}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = canAttach ? "copy" : "none";
+        }}
+        onDragLeave={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          fileDragDepth.current = Math.max(0, fileDragDepth.current - 1);
+          if (!fileDragDepth.current) setIsDraggingFiles(false);
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          fileDragDepth.current = 0;
+          setIsDraggingFiles(false);
+          void addFiles(Array.from(event.dataTransfer.files));
+        }}
+      >
+        {isDraggingFiles && canAttach && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-[inherit] border-2 border-dashed border-ring bg-card/95 text-sm font-medium">
+            <Paperclip aria-hidden="true" className="size-4" />
+            Drop files to attach
+          </div>
+        )}
         {attachments.length > 0 && (
           <div className="flex max-h-32 w-full flex-wrap gap-2 overflow-y-auto px-3 pt-3">
             {attachments.map((attachment, index) => (
@@ -141,7 +175,7 @@ export function ChatComposer({
                   size="icon-sm"
                   className="mr-auto rounded-full bg-muted text-foreground"
                   aria-label="Add attachments"
-                  disabled={disabled || isLoading || reading}
+                  disabled={!canAttach}
                 >
                   <Plus />
                 </InputGroupButton>
