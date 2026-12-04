@@ -1,5 +1,10 @@
 export const chatModels = [
   {
+    id: "zai-glm-5-3-flash",
+    label: "GLM 5.3 Flash",
+    efforts: ["low", "high", "max"],
+  },
+  {
     id: "mistral-large-4-0",
     label: "Mistral Large 4",
     efforts: ["low", "medium", "high"],
@@ -12,11 +17,6 @@ export const chatModels = [
   {
     id: "zai-glm-5-3",
     label: "GLM 5.3",
-    efforts: ["low", "high", "max"],
-  },
-  {
-    id: "zai-glm-5-3-flash",
-    label: "GLM 5.3 Flash",
     efforts: ["low", "high", "max"],
   },
   {
