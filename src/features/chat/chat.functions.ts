@@ -2,11 +2,11 @@ import {
   attachmentBudget,
   imageLimit,
   supportsAttachment,
-} from "#/lib/chat-attachments";
-import { getAuthSession } from "#/lib/auth.server";
-import { chatId, transcript } from "#/lib/chat-history";
-import { chatModels } from "#/lib/chat-models";
-import { withChatTitle } from "#/lib/chat-title.server";
+} from "#/features/chat/chat-attachments";
+import { getAuthSession } from "#/features/auth/auth.server";
+import { chatId, transcript } from "#/features/chat/chat-history";
+import { chatModels } from "#/features/chat/chat-models";
+import { withChatTitle } from "#/features/chat/chat-title.server";
 import {
   chat,
   createModel,

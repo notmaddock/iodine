@@ -1,6 +1,6 @@
-import { ThroughputPopover } from "#/components/throughput-popover";
+import { ThroughputPopover } from "#/features/chat/transcript/throughput-popover";
 import { Button } from "#/components/ui/button";
-import type { ChatThroughput } from "#/lib/chat-throughput";
+import type { ChatThroughput } from "#/features/chat/chat-throughput";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";

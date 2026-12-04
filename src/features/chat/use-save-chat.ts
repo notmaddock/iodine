@@ -1,6 +1,6 @@
-import { saveChat } from "#/lib/chat-history.functions";
-import { savedTranscript as transcriptSchema } from "#/lib/chat-history";
-import type { ChatSummary } from "#/lib/chat-history";
+import { saveChat } from "#/features/chat/chat-history.functions";
+import { savedTranscript as transcriptSchema } from "#/features/chat/chat-history";
+import type { ChatSummary } from "#/features/chat/chat-history";
 import type { UIMessage } from "@tanstack/ai";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";

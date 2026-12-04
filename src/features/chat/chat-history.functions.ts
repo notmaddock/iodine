@@ -1,5 +1,5 @@
-import { getAuthSession } from "#/lib/auth.server";
-import type { ChatSummary, SavedChat } from "#/lib/chat-history";
+import { getAuthSession } from "#/features/auth/auth.server";
+import type { ChatSummary, SavedChat } from "#/features/chat/chat-history";
 import {
   chatId,
   chatOwner,
@@ -9,7 +9,7 @@ import {
   renameChatInput,
   saveChatInput,
   savedTranscript,
-} from "#/lib/chat-history";
+} from "#/features/chat/chat-history";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";

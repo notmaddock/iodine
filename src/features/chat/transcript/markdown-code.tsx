@@ -1,4 +1,4 @@
-import { CodeBlock } from "#/components/code-block";
+import { CodeBlock } from "#/features/chat/transcript/code-block";
 import { cn } from "#/lib/utils";
 import { isValidElement } from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";

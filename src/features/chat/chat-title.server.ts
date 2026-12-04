@@ -1,4 +1,7 @@
-import { chatTitleEvent, generatedChatTitle } from "#/lib/chat-history";
+import {
+  chatTitleEvent,
+  generatedChatTitle,
+} from "#/features/chat/chat-history";
 import { chat, createModel, extendAdapter, maxIterations } from "@tanstack/ai";
 import type { CustomEvent, StreamChunk } from "@tanstack/ai";
 import { createMistralText } from "@tanstack/ai-mistral";

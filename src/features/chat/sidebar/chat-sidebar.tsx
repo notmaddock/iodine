@@ -1,7 +1,7 @@
-import { ChatSidebarActions } from "#/components/chat-sidebar-actions";
-import { AccountMenu } from "#/components/account-menu";
+import { ChatSidebarActions } from "#/features/chat/sidebar/chat-sidebar-actions";
+import { AccountMenu } from "#/features/auth/account-menu";
 import { IodineLogo } from "#/components/iodine-logo";
-import { SignInButton } from "#/components/sign-in-button";
+import { SignInButton } from "#/features/auth/sign-in-button";
 import {
   Accordion,
   AccordionContent,
@@ -20,8 +20,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "#/components/ui/sidebar";
-import type { ChatSummary } from "#/lib/chat-history";
-import type { AuthControls } from "#/lib/use-auth";
+import type { ChatSummary } from "#/features/chat/chat-history";
+import type { AuthControls } from "#/features/auth/use-auth";
 import { Link } from "@tanstack/react-router";
 import { SquarePenIcon } from "lucide-react";
 

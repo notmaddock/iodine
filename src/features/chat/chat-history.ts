@@ -2,7 +2,7 @@ import {
   attachmentLabel,
   documentAttachment,
   imageAttachment,
-} from "#/lib/chat-attachments";
+} from "#/features/chat/chat-attachments";
 import { z } from "zod";
 
 export interface ChatSummary {

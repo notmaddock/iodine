@@ -1,5 +1,5 @@
-import { getChat } from "#/lib/chat-history.functions";
-import { chatId } from "#/lib/chat-history";
+import { getChat } from "#/features/chat/chat-history.functions";
+import { chatId } from "#/features/chat/chat-history";
 import {
   createFileRoute,
   notFound,

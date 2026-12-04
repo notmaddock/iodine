@@ -1,23 +1,23 @@
-import { ChatAttachmentCard } from "#/components/chat-attachment";
-import { attachmentDataUrl } from "#/lib/chat-attachments";
-import type { ChatAttachment } from "#/lib/chat-attachments";
-import { ChatComposer } from "#/components/chat-composer";
-import { ChatTranscript } from "#/components/chat-transcript";
-import { SignInButton } from "#/components/sign-in-button";
-import { SignInGate } from "#/components/sign-in-gate";
+import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
+import { attachmentDataUrl } from "#/features/chat/chat-attachments";
+import type { ChatAttachment } from "#/features/chat/chat-attachments";
+import { ChatComposer } from "#/features/chat/composer/chat-composer";
+import { ChatTranscript } from "#/features/chat/transcript/chat-transcript";
+import { SignInButton } from "#/features/auth/sign-in-button";
+import { SignInGate } from "#/features/auth/sign-in-gate";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
-import type { ChatSummary, SavedChat } from "#/lib/chat-history";
+import type { ChatSummary, SavedChat } from "#/features/chat/chat-history";
 import {
   chatTitleEvent,
   generatedChatTitle,
   openingPromptTitle,
-} from "#/lib/chat-history";
-import { streamChat } from "#/lib/chat.functions";
-import { measureChatThroughput } from "#/lib/chat-throughput";
-import type { ChatThroughput } from "#/lib/chat-throughput";
-import type { AuthControls } from "#/lib/use-auth";
-import { useSaveChat } from "#/lib/use-save-chat";
+} from "#/features/chat/chat-history";
+import { streamChat } from "#/features/chat/chat.functions";
+import { measureChatThroughput } from "#/features/chat/chat-throughput";
+import type { ChatThroughput } from "#/features/chat/chat-throughput";
+import type { AuthControls } from "#/features/auth/use-auth";
+import { useSaveChat } from "#/features/chat/use-save-chat";
 import { cn } from "#/lib/utils";
 import { useChat } from "@tanstack/ai-react";
 import { useEffect, useRef, useState } from "react";

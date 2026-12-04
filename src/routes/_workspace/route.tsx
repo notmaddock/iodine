@@ -1,13 +1,13 @@
-import { getCurrentUser } from "#/lib/auth.functions";
-import { listChats } from "#/lib/chat-history.functions";
-import { ChatWorkspace } from "#/components/chat-workspace";
+import { getCurrentUser } from "#/features/auth/auth.functions";
+import { listChats } from "#/features/chat/chat-history.functions";
+import { ChatWorkspace } from "#/features/chat/chat-workspace";
 import { SidebarProvider } from "#/components/ui/sidebar";
 import {
   useAuth,
   useSignInCallback,
   validateSignInSearch,
-} from "#/lib/use-auth";
-import { useSessionDraft } from "#/lib/use-session-draft";
+} from "#/features/auth/use-auth";
+import { useSessionDraft } from "#/features/chat/use-session-draft";
 import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
 import { useCallback } from "react";
 

@@ -1,26 +1,26 @@
-import { ChatAttachmentCard } from "#/components/chat-attachment";
+import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { attachmentDataUrl } from "#/lib/chat-attachments";
-import type { ChatAttachment } from "#/lib/chat-attachments";
-import { ModelSelector } from "#/components/model-selector";
+import { attachmentDataUrl } from "#/features/chat/chat-attachments";
+import type { ChatAttachment } from "#/features/chat/chat-attachments";
+import { ModelSelector } from "#/features/chat/composer/model-selector";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "#/components/ui/input-group";
-import { chatModels } from "#/lib/chat-models";
-import type { ChatModel } from "#/lib/chat-models";
+import { chatModels } from "#/features/chat/chat-models";
+import type { ChatModel } from "#/features/chat/chat-models";
 import { cn } from "#/lib/utils";
 import { ArrowUp, Paperclip, Plus, Square } from "lucide-react";
 import { useRef, useState } from "react";
-import { useChatAttachments } from "#/lib/use-chat-attachments";
-import type { HistoryAttachment } from "#/lib/use-chat-attachments";
+import { useChatAttachments } from "#/features/chat/composer/use-chat-attachments";
+import type { HistoryAttachment } from "#/features/chat/composer/use-chat-attachments";
 
 export function ChatComposer({
   draft,

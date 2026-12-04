@@ -1,5 +1,5 @@
-import { ChatMessage } from "#/components/chat-message";
-import { ThinkingIndicator } from "#/components/thinking-indicator";
+import { ChatMessage } from "#/features/chat/transcript/chat-message";
+import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
 import { Message, MessageContent } from "#/components/ui/message";
 import {
   MessageScroller,
@@ -9,7 +9,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "#/components/ui/message-scroller";
-import type { ChatThroughput } from "#/lib/chat-throughput";
+import type { ChatThroughput } from "#/features/chat/chat-throughput";
 import { cn } from "#/lib/utils";
 import type { UIMessage } from "@tanstack/ai";
 

@@ -4,9 +4,9 @@ import {
   imageMimeTypes,
   pdfMimeType,
   supportsAttachment,
-} from "#/lib/chat-attachments";
-import type { ChatAttachment } from "#/lib/chat-attachments";
-import type { ChatModel } from "#/lib/chat-models";
+} from "#/features/chat/chat-attachments";
+import type { ChatAttachment } from "#/features/chat/chat-attachments";
+import type { ChatModel } from "#/features/chat/chat-models";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 

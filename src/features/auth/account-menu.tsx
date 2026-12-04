@@ -12,7 +12,7 @@ import {
 } from "#/components/ui/dropdown-menu";
 import { useTheme } from "#/lib/theme";
 import type { Theme } from "#/lib/theme";
-import type { AuthUser } from "#/lib/use-auth";
+import type { AuthUser } from "#/features/auth/use-auth";
 import {
   ChevronsUpDownIcon,
   LogOutIcon,

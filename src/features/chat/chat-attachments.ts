@@ -1,4 +1,4 @@
-import type { ChatModel } from "#/lib/chat-models";
+import type { ChatModel } from "#/features/chat/chat-models";
 import { z } from "zod";
 
 export const imageMimeTypes = [

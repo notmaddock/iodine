@@ -1,4 +1,4 @@
-import { GoogleIcon } from "#/components/google-icon";
+import { GoogleIcon } from "#/features/auth/google-icon";
 import { Button } from "#/components/ui/button";
 import {
   Dialog,
@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#/components/ui/dialog";
-import type { AuthControls } from "#/lib/use-auth";
+import type { AuthControls } from "#/features/auth/use-auth";
 import { LoaderCircleIcon } from "lucide-react";
 
 export function SignInButton({ auth }: { auth: AuthControls }) {

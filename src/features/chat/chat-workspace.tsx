@@ -2,14 +2,14 @@ import {
   deleteChat,
   renameChat,
   setChatPinned,
-} from "#/lib/chat-history.functions";
+} from "#/features/chat/chat-history.functions";
 import { IodineLogo } from "#/components/iodine-logo";
-import { ChatSidebar } from "#/components/chat-sidebar";
-import { Chat } from "#/components/chat";
+import { ChatSidebar } from "#/features/chat/sidebar/chat-sidebar";
+import { Chat } from "#/features/chat/chat";
 import { SidebarTrigger, useSidebar } from "#/components/ui/sidebar";
 import { useRouter, useRouterState } from "@tanstack/react-router";
-import type { ChatSummary, SavedChat } from "#/lib/chat-history";
-import type { AuthControls } from "#/lib/use-auth";
+import type { ChatSummary, SavedChat } from "#/features/chat/chat-history";
+import type { AuthControls } from "#/features/auth/use-auth";
 import { cn } from "#/lib/utils";
 import { Button } from "#/components/ui/button";
 import {

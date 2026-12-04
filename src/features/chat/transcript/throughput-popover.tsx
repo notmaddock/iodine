@@ -5,7 +5,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "#/components/ui/popover";
-import type { ChatThroughput } from "#/lib/chat-throughput";
+import type { ChatThroughput } from "#/features/chat/chat-throughput";
 import { GaugeIcon } from "lucide-react";
 
 const numberFormat = new Intl.NumberFormat(undefined, {

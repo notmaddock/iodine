@@ -1,4 +1,4 @@
-import { readAuthSession } from "#/lib/auth.server";
+import { readAuthSession } from "#/features/auth/auth.server";
 import { createServerFn } from "@tanstack/react-start";
 import {
   getRequest,

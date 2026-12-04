@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog";
 import { Input } from "#/components/ui/input";
-import { chatTitle } from "#/lib/chat-history";
+import { chatTitle } from "#/features/chat/chat-history";
 import { PencilIcon, PinIcon, PinOffIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";

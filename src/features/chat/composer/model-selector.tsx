@@ -1,4 +1,4 @@
-import { AnimatedHeight } from "#/components/animated-height";
+import { AnimatedHeight } from "#/features/chat/composer/animated-height";
 import { Button } from "#/components/ui/button";
 import {
   Popover,
@@ -6,8 +6,8 @@ import {
   PopoverTrigger,
 } from "#/components/ui/popover";
 import { Slider } from "#/components/ui/slider";
-import { chatModels, effortLabels } from "#/lib/chat-models";
-import type { ChatModel } from "#/lib/chat-models";
+import { chatModels, effortLabels } from "#/features/chat/chat-models";
+import type { ChatModel } from "#/features/chat/chat-models";
 import { cn } from "#/lib/utils";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
