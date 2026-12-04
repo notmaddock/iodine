@@ -3,27 +3,32 @@ import { transcript as transcriptSchema } from "#/lib/chat-history";
 import type { ChatSummary } from "#/lib/chat-history";
 import type { UIMessage } from "@tanstack/ai";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 export function useSaveChat({
   threadId,
   userId,
   initialRevision,
+  title,
   messages,
   isLoading,
   onSaved,
+  onSaveFailed,
 }: {
   threadId: string;
   userId?: string;
   initialRevision: string | null;
+  title?: string;
   messages: readonly UIMessage[];
   isLoading: boolean;
   onSaved: (chat: ChatSummary) => void;
+  onSaveFailed: () => void;
 }) {
   const previousRevision = useRef(initialRevision);
   const savedTranscript = useRef(JSON.stringify(messages));
   const pendingSave = useRef<{ transcript: string; revision: string }>(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -37,7 +42,7 @@ export function useSaveChat({
     }
     const { revision } = pendingSave.current;
     setSaving(true);
-    setSaveError("");
+    setSaveFailed(false);
 
     let current = true;
     async function persist() {
@@ -53,6 +58,7 @@ export function useSaveChat({
             messages: parsed.data,
             revision,
             previousRevision: previousRevision.current,
+            title,
           },
         });
         if (result.status === "conflict") {
@@ -66,6 +72,11 @@ export function useSaveChat({
         if (result.status === "unauthorized") {
           throw new Error("Your session changed. Sign in again to save chats.");
         }
+        if (result.status === "storage-error") {
+          throw new Error(
+            "Couldn’t save this chat. Chat storage is unavailable.",
+          );
+        }
         if (result.status !== "saved") {
           throw new Error("Couldn’t save this chat. Try again.");
         }
@@ -75,10 +86,20 @@ export function useSaveChat({
         onSaved(result.chat);
       } catch (saveFailure) {
         if (current) {
-          setSaveError(
+          setSaveFailed(true);
+          onSaveFailed();
+          toast.error(
             saveFailure instanceof Error
               ? saveFailure.message
               : "Couldn’t save this chat.",
+            {
+              id: `save-chat-${threadId}`,
+              duration: Infinity,
+              action: {
+                label: "Retry save",
+                onClick: () => setRetry((attempt) => attempt + 1),
+              },
+            },
           );
         }
       } finally {
@@ -89,11 +110,23 @@ export function useSaveChat({
     return () => {
       current = false;
     };
-  }, [isLoading, messages, onSaved, retry, threadId, userId]);
+  }, [
+    isLoading,
+    messages,
+    onSaved,
+    onSaveFailed,
+    retry,
+    threadId,
+    title,
+    userId,
+  ]);
 
-  return {
-    saving,
-    saveError,
-    retrySave: () => setRetry((attempt) => attempt + 1),
-  };
+  useEffect(
+    () => () => {
+      toast.dismiss(`save-chat-${threadId}`);
+    },
+    [threadId],
+  );
+
+  return { saving, saveFailed };
 }

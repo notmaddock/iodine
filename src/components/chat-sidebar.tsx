@@ -23,19 +23,19 @@ export function ChatSidebar({
   history,
   historyStatus,
   selectedId,
+  pendingId,
   busy,
   onNewChat,
   onOpenChat,
-  onRetryHistory,
 }: {
   auth: AuthControls;
   history: ChatSummary[];
   historyStatus: "loading" | "ready" | "error";
   selectedId?: string;
+  pendingId?: string;
   busy: boolean;
   onNewChat: () => void;
   onOpenChat: (id: string) => Promise<boolean>;
-  onRetryHistory: () => void;
 }) {
   const { isMobile, open, setOpenMobile } = useSidebar();
 
@@ -84,25 +84,27 @@ export function ChatSidebar({
               </p>
             )}
             <SidebarMenu>
-              {historyStatus === "error" && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton onClick={onRetryHistory}>
-                    Retry loading chats
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
               {history.map(({ id, title }) => (
                 <SidebarMenuItem key={id}>
                   <SidebarMenuButton
                     isActive={selectedId === id}
                     aria-current={selectedId === id ? "true" : undefined}
                     title={title}
-                    disabled={busy}
+                    disabled={busy || pendingId === id}
+                    aria-busy={pendingId === id || undefined}
                     onClick={async () => {
                       if (await onOpenChat(id)) setOpenMobile(false);
                     }}
                   >
-                    <span>{title}</span>
+                    <span
+                      className={
+                        pendingId === id
+                          ? "shimmer motion-reduce:shimmer-none"
+                          : undefined
+                      }
+                    >
+                      {title}
+                    </span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

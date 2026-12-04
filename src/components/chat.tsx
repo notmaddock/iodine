@@ -5,15 +5,20 @@ import { SignInGate } from "#/components/sign-in-gate";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
 import type { ChatSummary, SavedChat } from "#/lib/chat-history";
+import {
+  chatTitleEvent,
+  generatedChatTitle,
+  openingPromptTitle,
+} from "#/lib/chat-history";
+import { streamChat } from "#/lib/chat.functions";
 import { measureChatThroughput } from "#/lib/chat-throughput";
 import type { ChatThroughput } from "#/lib/chat-throughput";
 import type { AuthControls } from "#/lib/use-auth";
 import { useSaveChat } from "#/lib/use-save-chat";
 import { cn } from "#/lib/utils";
-import { fetchServerSentEvents, useChat } from "@tanstack/ai-react";
+import { useChat } from "@tanstack/ai-react";
 import { useEffect, useRef, useState } from "react";
-
-const connection = fetchServerSentEvents("/api/chat");
+import { toast } from "sonner";
 
 export function Chat({
   auth,
@@ -22,6 +27,9 @@ export function Chat({
   widthClassName,
   savedChat,
   onSaved,
+  onPreview,
+  onTitle,
+  onSaveFailed,
   onBusyChange,
   opening,
 }: {
@@ -31,20 +39,54 @@ export function Chat({
   widthClassName: string;
   savedChat?: SavedChat;
   onSaved: (chat: ChatSummary) => void;
+  onPreview: (chat: ChatSummary, naming: boolean) => void;
+  onTitle: (title?: string) => void;
+  onSaveFailed: () => void;
   onBusyChange: (busy: boolean) => void;
   opening: boolean;
 }) {
   const [threadId] = useState(() => savedChat?.id ?? crypto.randomUUID());
+  const [title, setTitle] = useState<string>();
   const measurement = useRef<ReturnType<typeof measureChatThroughput>>(null);
   const [throughputByMessage, setThroughputByMessage] = useState<
     Partial<Record<string, ChatThroughput>>
   >({});
+  function showReplyError() {
+    onSaveFailed();
+    toast.error("Couldn’t generate a reply. Try again.", {
+      id: `chat-reply-${threadId}`,
+    });
+  }
+
   const { messages, sendMessage, stop, isLoading, error } = useChat({
-    connection,
+    fetcher: (input, { signal }) =>
+      streamChat({
+        data: {
+          messages: input.messages,
+          threadId: input.threadId,
+          runId: input.runId,
+          options: input.data,
+        },
+        signal,
+      }),
     threadId,
     initialMessages: savedChat?.messages,
     queue: "drop",
     onChunk: (chunk) => measurement.current?.record(chunk, performance.now()),
+    onError: showReplyError,
+    onCustomEvent: (name, value) => {
+      if (name !== chatTitleEvent) return;
+      const result = generatedChatTitle.safeParse(value);
+      if (result.success) {
+        setTitle(result.data);
+        onTitle(result.data);
+      } else {
+        onTitle();
+        toast.error(
+          "Couldn’t generate a chat title. Using the opening prompt.",
+        );
+      }
+    },
     onFinish: (message) => {
       if (!measurement.current) return;
       const throughput = measurement.current.finish(performance.now());
@@ -56,13 +98,15 @@ export function Chat({
     },
   });
 
-  const { saving, saveError, retrySave } = useSaveChat({
+  const { saving, saveFailed } = useSaveChat({
     threadId,
     userId: auth.user?.id,
     initialRevision: savedChat?.revision ?? null,
+    title,
     messages,
-    isLoading,
+    isLoading: isLoading || Boolean(error),
     onSaved,
+    onSaveFailed,
   });
 
   useEffect(() => {
@@ -128,21 +172,41 @@ export function Chat({
         setDraft={setDraft}
         isEmpty={isEmpty}
         isLoading={isLoading}
-        disabled={saving || Boolean(saveError) || opening || auth.isPending}
-        generationFailed={Boolean(error)}
-        saveError={saveError}
-        retrySave={retrySave}
+        disabled={saving || saveFailed || opening || auth.isPending}
         onSend={(prompt, model, effort) => {
           if (!auth.isSignedIn) {
             setShowSignIn(true);
             return;
           }
+          const requestTitle =
+            !savedChat && !title && (isEmpty || Boolean(error));
+          if (!savedChat) {
+            const firstPrompt = messages
+              .find(({ role }) => role === "user")
+              ?.parts.flatMap((part) =>
+                part.type === "text" ? [part.content] : [],
+              )
+              .join(" ");
+            onPreview(
+              {
+                id: threadId,
+                title: title ?? openingPromptTitle(firstPrompt || prompt),
+                updatedAt: Date.now(),
+              },
+              requestTitle,
+            );
+          }
           setTurnStartedAt(Date.now());
           measurement.current = measureChatThroughput(performance.now());
-          void sendMessage(prompt, { body: { model, effort } });
+          void sendMessage(prompt, {
+            body: { model, effort, requestTitle },
+          }).catch(showReplyError);
           setDraft("");
         }}
-        stop={stop}
+        stop={() => {
+          onTitle();
+          stop();
+        }}
       />
       <div aria-hidden="true" className="min-h-0 overflow-hidden" />
     </main>

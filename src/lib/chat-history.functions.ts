@@ -3,6 +3,7 @@ import type { ChatSummary, SavedChat } from "#/lib/chat-history";
 import {
   chatId,
   chatOwner,
+  openingPromptTitle,
   saveChatInput,
   transcript,
 } from "#/lib/chat-history";
@@ -47,7 +48,9 @@ export const getChat = createServerFn({ method: "GET" })
 export const saveChat = createServerFn({ method: "POST" })
   .validator(saveChatInput)
   .handler(
-    async ({ data: { id, userId, revision, previousRevision, messages } }) => {
+    async ({
+      data: { id, userId, revision, previousRevision, messages, title },
+    }) => {
       if (!(await isCurrentUser(userId)))
         return { status: "unauthorized" } as const;
 
@@ -55,17 +58,15 @@ export const saveChat = createServerFn({ method: "POST" })
         .find(({ role }) => role === "user")
         ?.parts.filter(({ type }) => type === "text")
         .map(({ content }) => content)
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (!prompt) return { status: "invalid" } as const;
+        .join(" ");
+      const fallbackTitle = openingPromptTitle(prompt ?? "");
+      if (!fallbackTitle) return { status: "invalid" } as const;
 
       const serialized = JSON.stringify(messages);
       if (new TextEncoder().encode(serialized).byteLength > 1_900_000) {
         return { status: "too-large" } as const;
       }
 
-      const title = Array.from(prompt).slice(0, 80).join("");
       const saved = await env.IODINE_DB.prepare(
         `INSERT INTO chat (user_id, id, title, messages, revision, updated_at)
        SELECT ?, ?, ?, ?, ?, ?
@@ -82,7 +83,7 @@ export const saveChat = createServerFn({ method: "POST" })
         .bind(
           userId,
           id,
-          title,
+          title ?? fallbackTitle,
           serialized,
           revision,
           Date.now(),
@@ -91,10 +92,15 @@ export const saveChat = createServerFn({ method: "POST" })
           id,
           previousRevision,
         )
-        .first<ChatSummary>();
+        .first<ChatSummary>()
+        .catch((error: unknown) => {
+          console.error("Couldn’t save chat.", error);
+          return undefined;
+        });
 
-      return saved
-        ? ({ status: "saved", chat: saved } as const)
-        : ({ status: "conflict" } as const);
+      if (saved === undefined) return { status: "storage-error" } as const;
+      if (!saved) return { status: "conflict" } as const;
+
+      return { status: "saved", chat: saved } as const;
     },
   );

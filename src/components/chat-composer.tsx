@@ -1,5 +1,4 @@
 import { ModelSelector } from "#/components/model-selector";
-import { Alert, AlertDescription } from "#/components/ui/alert";
 import {
   InputGroup,
   InputGroupAddon,
@@ -18,9 +17,6 @@ export function ChatComposer({
   isEmpty,
   isLoading,
   disabled,
-  generationFailed,
-  saveError,
-  retrySave,
   onSend,
   stop,
 }: {
@@ -29,9 +25,6 @@ export function ChatComposer({
   isEmpty: boolean;
   isLoading: boolean;
   disabled: boolean;
-  generationFailed: boolean;
-  saveError: string;
-  retrySave: () => void;
   onSend: (
     prompt: string,
     model: ChatModel["id"],
@@ -56,27 +49,6 @@ export function ChatComposer({
         onSend(prompt, model.id, effort);
       }}
     >
-      {generationFailed && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            Couldn’t generate a reply. Try again.
-          </AlertDescription>
-        </Alert>
-      )}
-      {saveError && (
-        <Alert variant="destructive">
-          <AlertDescription className="flex flex-wrap items-center gap-2">
-            {saveError}
-            <InputGroupButton
-              type="button"
-              variant="outline"
-              onClick={retrySave}
-            >
-              Retry save
-            </InputGroupButton>
-          </AlertDescription>
-        </Alert>
-      )}
       <InputGroup className="rounded-3xl border-border bg-card shadow-sm">
         <InputGroupTextarea
           aria-label="Prompt"

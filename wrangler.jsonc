@@ -8,6 +8,7 @@
   "vars": {
     "BETTER_AUTH_URL": "http://localhost:3000",
     "GOOGLE_CLIENT_ID": "",
+    "MISTRAL_TITLE_MODEL": "mistral-medium-3-5",
   },
   "secrets": {
     "required": [

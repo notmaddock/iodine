@@ -6,6 +6,21 @@ export interface ChatSummary {
   updatedAt: number;
 }
 
+export const chatTitleEvent = "iodine.chat-title";
+export const generatedChatTitle = z
+  .string()
+  .trim()
+  .refine(
+    (title) =>
+      title.length > 0 &&
+      Array.from(title).length <= 80 &&
+      !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(title),
+  );
+
+export function openingPromptTitle(prompt: string) {
+  return Array.from(prompt.replace(/\s+/g, " ").trim()).slice(0, 80).join("");
+}
+
 export const chatId = z.uuid();
 export const chatOwner = z.object({ userId: z.string().min(1) });
 export const transcript = z
@@ -24,6 +39,7 @@ export const saveChatInput = chatOwner.extend({
   id: chatId,
   revision: chatId,
   previousRevision: chatId.nullable(),
+  title: generatedChatTitle.optional(),
   messages: transcript,
 });
 

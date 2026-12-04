@@ -6,6 +6,7 @@ import { getChat } from "#/lib/chat-history.functions";
 import { useRouter } from "@tanstack/react-router";
 import type { ChatSummary, SavedChat } from "#/lib/chat-history";
 import type { AuthControls } from "#/lib/use-auth";
+import { cn } from "#/lib/utils";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -67,6 +68,9 @@ export function ChatWorkspace({
   const router = useRouter();
   const [retryingHistory, setRetryingHistory] = useState(false);
   const [savedSummaries, setSavedSummaries] = useState<ChatSummary[]>([]);
+  const [pendingChat, setPendingChat] = useState<
+    ChatSummary & { naming: boolean }
+  >();
   const summariesById = new Map(
     (initialHistory ?? []).map((chat) => [chat.id, chat]),
   );
@@ -76,9 +80,12 @@ export function ChatWorkspace({
       summariesById.set(chat.id, chat);
     }
   }
-  const history = [...summariesById.values()].sort(
-    (a, b) => b.updatedAt - a.updatedAt,
-  );
+  const pending =
+    pendingChat && !summariesById.has(pendingChat.id) ? pendingChat : undefined;
+  const history = [
+    ...summariesById.values(),
+    ...(pending ? [pending] : []),
+  ].sort((a, b) => b.updatedAt - a.updatedAt);
   const historyStatus = retryingHistory
     ? "loading"
     : initialHistory
@@ -88,21 +95,40 @@ export function ChatWorkspace({
     key: 0,
   });
   const [selectedId, setSelectedId] = useState<string>();
+  const activeTitle =
+    pending?.title ??
+    (selectedId ? summariesById.get(selectedId)?.title : undefined);
   const [opening, setOpening] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
   const busy = opening || chatBusy;
   const { isMobile, open } = useSidebar();
 
-  async function retryHistory() {
+  const retryHistory = useCallback(async () => {
     setRetryingHistory(true);
     try {
       await router.invalidate({ sync: true });
+    } catch {
+      toast.error("Couldn’t load chat history.", { id: "chat-history" });
     } finally {
       setRetryingHistory(false);
     }
-  }
+  }, [router]);
+
+  useEffect(() => {
+    if (!auth.isSignedIn || historyStatus !== "error") return;
+    const id = toast.error("Couldn’t load chat history.", {
+      id: "chat-history",
+      action: { label: "Retry", onClick: () => void retryHistory() },
+    });
+    return () => {
+      toast.dismiss(id);
+    };
+  }, [auth.isSignedIn, historyStatus, retryHistory]);
+
+  const clearPendingChat = useCallback(() => setPendingChat(undefined), []);
 
   const onSaved = useCallback((summary: ChatSummary) => {
+    setPendingChat(undefined);
     setSelectedId(summary.id);
     setSavedSummaries((current) => [
       summary,
@@ -137,21 +163,35 @@ export function ChatWorkspace({
         auth={auth}
         history={history}
         historyStatus={historyStatus}
-        selectedId={selectedId}
+        selectedId={pending?.id ?? selectedId}
+        pendingId={pending?.naming ? pending.id : undefined}
         busy={busy}
         onNewChat={() => {
           setDraft("");
           setActive(({ key }) => ({ key: key + 1 }));
           setSelectedId(undefined);
+          setPendingChat(undefined);
         }}
         onOpenChat={openChat}
-        onRetryHistory={() => void retryHistory()}
       />
       <div className="grid min-w-0 flex-1 grid-rows-[4rem_minmax(0,1fr)]">
         <header className="flex items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger />
-            {(isMobile || !open) && <IodineLogo />}
+          <div className="flex min-w-0 items-center gap-2">
+            <SidebarTrigger className="shrink-0" />
+            {activeTitle ? (
+              <h1
+                className={cn(
+                  "truncate text-sm font-medium",
+                  pending?.naming && "shimmer motion-reduce:shimmer-none",
+                )}
+                title={activeTitle}
+                aria-busy={pending?.naming}
+              >
+                {activeTitle}
+              </h1>
+            ) : (
+              (isMobile || !open) && <IodineLogo />
+            )}
           </div>
           <div className="flex items-center gap-2">
             <DropdownMenu>
@@ -191,6 +231,17 @@ export function ChatWorkspace({
           key={active.key}
           savedChat={active.savedChat}
           onSaved={onSaved}
+          onPreview={(chat, naming) => {
+            if (!selectedId) setPendingChat({ ...chat, naming });
+          }}
+          onTitle={(title) => {
+            setPendingChat((chat) =>
+              chat
+                ? { ...chat, title: title ?? chat.title, naming: false }
+                : chat,
+            );
+          }}
+          onSaveFailed={clearPendingChat}
           onBusyChange={setChatBusy}
           opening={opening}
           auth={auth}
