@@ -31,18 +31,24 @@ export const listChats = createServerFn({ method: "GET" })
   });
 
 export const getChat = createServerFn({ method: "GET" })
-  .validator(chatOwner.extend({ id: chatId }))
-  .handler(async ({ data: { id, userId } }): Promise<SavedChat | null> => {
-    if (!(await isCurrentUser(userId))) return null;
+  .validator(chatId)
+  .handler(async ({ data: id }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const session = await getAuthSession(getRequest());
+    if (!session) return { status: "unauthorized" } as const;
 
     const row = await env.IODINE_DB.prepare(
       "SELECT id, messages, revision FROM chat WHERE user_id = ? AND id = ?",
     )
-      .bind(userId, id)
+      .bind(session.user.id, id)
       .first<{ id: string; messages: string; revision: string }>();
-    return row
-      ? { ...row, messages: transcript.parse(JSON.parse(row.messages)) }
-      : null;
+    if (!row) return { status: "missing" } as const;
+
+    const chat: SavedChat = {
+      ...row,
+      messages: transcript.parse(JSON.parse(row.messages)),
+    };
+    return { status: "found", chat } as const;
   });
 
 export const saveChat = createServerFn({ method: "POST" })

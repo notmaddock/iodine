@@ -8,20 +8,22 @@ import {
 } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_workspace/c/$chatId")({
-  beforeLoad: ({ context: { user }, params }) => {
-    if (!user) throw redirect({ to: "/" });
+  beforeLoad: ({ params }) => {
     if (!chatId.safeParse(params.chatId).success) throw notFound();
-    return { user };
   },
+  preloadStaleTime: 10_000,
   loader: {
     staleReloadMode: "blocking",
-    handler: async ({ context: { user }, params, abortController }) => {
-      const chat = await getChat({
-        data: { id: params.chatId, userId: user.id },
+    handler: async ({ params, abortController }) => {
+      const result = await getChat({
+        data: params.chatId,
         signal: abortController.signal,
       });
-      if (!chat) throw notFound();
-      return chat;
+      if (result.status === "unauthorized") {
+        throw redirect({ to: "/", reloadDocument: true });
+      }
+      if (result.status === "missing") throw notFound();
+      return result.chat;
     },
   },
   component: () => null,

@@ -14,22 +14,19 @@ import { useCallback } from "react";
 const oauthDraftKey = "iodine:oauth-draft";
 export const Route = createFileRoute("/_workspace")({
   validateSearch: validateSignInSearch,
-  beforeLoad: async ({ abortController }) => ({
-    user: await getCurrentUser({ signal: abortController.signal }),
-  }),
+  staleTime: Infinity,
+  preloadStaleTime: Infinity,
   loader: {
-    staleTime: 30_000,
-    handler: async ({ context: { user }, abortController }) => {
-      if (!user) return [];
+    handler: async ({ abortController: { signal } }) => {
+      const user = await getCurrentUser({ signal });
+      if (!user) return { user, history: [] };
       try {
-        return await listChats({
-          data: { userId: user.id },
-          signal: abortController.signal,
-        });
+        const history = await listChats({ data: { userId: user.id }, signal });
+        return { user, history };
       } catch (error) {
-        if (abortController.signal.aborted) throw error;
+        if (signal.aborted) throw error;
         console.error("Couldn’t load chat history.", error);
-        return null;
+        return { user, history: null };
       }
     },
   },
@@ -37,8 +34,7 @@ export const Route = createFileRoute("/_workspace")({
 });
 
 function Home() {
-  const { user } = Route.useRouteContext();
-  const history = Route.useLoaderData();
+  const { user, history } = Route.useLoaderData();
   const chatMatch = useMatch({
     from: "/_workspace/c/$chatId",
     shouldThrow: false,
