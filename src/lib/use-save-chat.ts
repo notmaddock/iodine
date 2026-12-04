@@ -1,5 +1,5 @@
 import { saveChat } from "#/lib/chat-history.functions";
-import { transcript as transcriptSchema } from "#/lib/chat-history";
+import { savedTranscript as transcriptSchema } from "#/lib/chat-history";
 import type { ChatSummary } from "#/lib/chat-history";
 import type { UIMessage } from "@tanstack/ai";
 import { useEffect, useRef, useState } from "react";
@@ -25,7 +25,10 @@ export function useSaveChat({
   onSaveFailed: () => void;
 }) {
   const previousRevision = useRef(initialRevision);
-  const savedTranscript = useRef(JSON.stringify(messages));
+  const [initialTranscript] = useState(() =>
+    JSON.stringify(transcriptSchema.safeParse(messages).data),
+  );
+  const savedTranscript = useRef(initialTranscript);
   const pendingSave = useRef<{ transcript: string; revision: string }>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -34,7 +37,8 @@ export function useSaveChat({
   useEffect(() => {
     if (!userId || isLoading || messages.length === 0) return;
     const owner = userId;
-    const transcript = JSON.stringify(messages);
+    const parsed = transcriptSchema.safeParse(messages);
+    const transcript = parsed.success ? JSON.stringify(parsed.data) : "";
     if (transcript === savedTranscript.current) return;
 
     if (pendingSave.current?.transcript !== transcript) {
@@ -47,7 +51,6 @@ export function useSaveChat({
     let current = true;
     async function persist() {
       try {
-        const parsed = transcriptSchema.safeParse(messages);
         if (!parsed.success) {
           throw new Error("This chat contains messages that can’t be saved.");
         }

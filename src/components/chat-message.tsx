@@ -1,3 +1,6 @@
+import { attachmentLabel } from "#/lib/chat-attachments";
+import { z } from "zod";
+import { ChatAttachmentCard } from "#/components/chat-attachment";
 import { MarkdownCode } from "#/components/markdown-code";
 import { MessageActions } from "#/components/message-actions";
 import { Reasoning } from "#/components/reasoning";
@@ -11,6 +14,8 @@ import { createMathPlugin } from "@streamdown/math";
 import type { UIMessage } from "@tanstack/ai";
 import type { DiagramPlugin } from "streamdown";
 import { parseMarkdownIntoBlocks, Streamdown } from "streamdown";
+
+const savedAttachments = z.array(attachmentLabel);
 
 const mermaid: DiagramPlugin = {
   name: "mermaid",
@@ -96,6 +101,7 @@ export function ChatMessage({
 }) {
   const theme = useResolvedTheme();
   const user = message.role === "user";
+  const attachments = savedAttachments.safeParse(message.metadata?.attachments);
 
   const reply = user
     ? ""
@@ -114,6 +120,14 @@ export function ChatMessage({
       <Message align={user ? "end" : "start"} className="text-base">
         <MessageContent className="gap-3">
           {!user && streaming && !hasVisiblePart && <ThinkingIndicator />}
+          {user &&
+            attachments.data?.map(({ name, type }, index) => (
+              <ChatAttachmentCard
+                key={`saved-${index}`}
+                name={name}
+                savedType={type}
+              />
+            ))}
           {message.parts.map((part, index) => {
             if (part.type === "thinking" && part.content) {
               return (
@@ -122,6 +136,32 @@ export function ChatMessage({
                   text={part.content}
                   running={thinking}
                   startedAt={startedAt}
+                />
+              );
+            }
+            if (
+              user &&
+              (part.type === "image" || part.type === "document") &&
+              part.source.type === "data"
+            ) {
+              const name =
+                part.metadata &&
+                typeof part.metadata === "object" &&
+                "name" in part.metadata &&
+                typeof part.metadata.name === "string"
+                  ? part.metadata.name
+                  : part.type === "image"
+                    ? "Attached image"
+                    : "Attached PDF";
+              return (
+                <ChatAttachmentCard
+                  key={index}
+                  name={name}
+                  image={
+                    part.type === "image"
+                      ? `data:${part.source.mimeType};base64,${part.source.value}`
+                      : undefined
+                  }
                 />
               );
             }

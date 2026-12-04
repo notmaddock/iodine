@@ -1,3 +1,6 @@
+import { ChatAttachmentCard } from "#/components/chat-attachment";
+import { attachmentDataUrl } from "#/lib/chat-attachments";
+import type { ChatAttachment } from "#/lib/chat-attachments";
 import { ChatComposer } from "#/components/chat-composer";
 import { ChatTranscript } from "#/components/chat-transcript";
 import { SignInButton } from "#/components/sign-in-button";
@@ -114,10 +117,11 @@ export function Chat({
     onBusyChange(isLoading || saving);
   }, [isLoading, saving, onBusyChange]);
 
-  const [showSignIn, setShowSignIn] = useState(false);
+  const [signInAttachments, setSignInAttachments] =
+    useState<ChatAttachment[]>();
   const [turnStartedAt, setTurnStartedAt] = useState<number>();
   const isEmpty = messages.length === 0;
-  if (showSignIn && !auth.isSignedIn) {
+  if (signInAttachments && !auth.isSignedIn) {
     return (
       <main className="min-h-0 overflow-y-auto">
         <div
@@ -126,15 +130,28 @@ export function Chat({
             widthClassName,
           )}
         >
-          <Message align="end" className="text-base">
-            <MessageContent>
-              <Bubble align="end" variant="secondary">
-                <BubbleContent className="px-4 py-2.5 text-base whitespace-pre-wrap">
-                  {draft.trim()}
-                </BubbleContent>
-              </Bubble>
-            </MessageContent>
-          </Message>
+          {signInAttachments.map((attachment, index) => (
+            <ChatAttachmentCard
+              key={index}
+              name={attachment.metadata.name}
+              image={
+                attachment.type === "image"
+                  ? attachmentDataUrl(attachment)
+                  : undefined
+              }
+            />
+          ))}
+          {draft.trim() && (
+            <Message align="end" className="text-base">
+              <MessageContent>
+                <Bubble align="end" variant="secondary">
+                  <BubbleContent className="px-4 py-2.5 text-base whitespace-pre-wrap">
+                    {draft.trim()}
+                  </BubbleContent>
+                </Bubble>
+              </MessageContent>
+            </Message>
+          )}
           <SignInGate>
             <SignInButton auth={auth} />
           </SignInGate>
@@ -175,9 +192,17 @@ export function Chat({
         autoFocus={!savedChat}
         isLoading={isLoading}
         disabled={saving || saveFailed || opening || auth.isPending}
-        onSend={(prompt, model, effort) => {
+        historyAttachments={messages.flatMap(({ parts }) =>
+          parts.flatMap((part) =>
+            (part.type === "image" || part.type === "document") &&
+            part.source.type === "data"
+              ? [{ type: part.type, source: part.source }]
+              : [],
+          ),
+        )}
+        onSend={(prompt, model, effort, attachments) => {
           if (!auth.isSignedIn) {
-            setShowSignIn(true);
+            setSignInAttachments(attachments);
             return;
           }
           const requestTitle =
@@ -192,7 +217,14 @@ export function Chat({
             onPreview(
               {
                 id: threadId,
-                title: title ?? openingPromptTitle(firstPrompt || prompt),
+                title:
+                  title ??
+                  openingPromptTitle(
+                    firstPrompt ||
+                      prompt ||
+                      attachments[0]?.metadata.name ||
+                      "Attachment",
+                  ),
                 updatedAt: Date.now(),
                 pinnedAt: null,
               },
@@ -201,7 +233,17 @@ export function Chat({
           }
           setTurnStartedAt(Date.now());
           measurement.current = measureChatThroughput(performance.now());
-          void sendMessage(prompt, {
+          const content = attachments.length
+            ? {
+                content: [
+                  ...attachments,
+                  ...(prompt
+                    ? [{ type: "text" as const, content: prompt }]
+                    : []),
+                ],
+              }
+            : prompt;
+          void sendMessage(content, {
             body: { model, effort, requestTitle },
           }).catch(showReplyError);
           setDraft("");

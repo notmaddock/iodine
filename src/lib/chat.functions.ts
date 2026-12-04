@@ -1,3 +1,8 @@
+import {
+  attachmentBudget,
+  imageLimit,
+  supportsAttachment,
+} from "#/lib/chat-attachments";
 import { getAuthSession } from "#/lib/auth.server";
 import { chatId, transcript } from "#/lib/chat-history";
 import { chatModels } from "#/lib/chat-models";
@@ -16,7 +21,7 @@ import { z } from "zod";
 
 const mistralText = extendAdapter(
   createMistralText,
-  chatModels.map(({ id }) => createModel(id, ["text"])),
+  chatModels.map(({ id, input }) => createModel(id, input)),
 );
 
 const chatRequest = z.object({
@@ -49,11 +54,41 @@ async function createChatResponse(
     });
   }
 
+  const attachments = messages.flatMap(({ parts }) =>
+    parts.filter((part) => part.type === "image" || part.type === "document"),
+  );
+  if (attachments.some(({ type }) => !supportsAttachment(model, type))) {
+    return new Response(
+      "This model does not support the attachments in this chat.",
+      {
+        status: 400,
+      },
+    );
+  }
+  if (
+    attachments.reduce((size, part) => size + part.source.value.length, 0) >
+      attachmentBudget ||
+    attachments.filter(({ type }) => type === "image").length > imageLimit
+  ) {
+    return new Response("Chat attachment limit exceeded.", { status: 400 });
+  }
+
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
   const stream = chat({
     adapter: mistralText(model.id, env.MISTRAL_API_KEY),
-    messages,
+    messages: messages.map(({ metadata, parts, ...message }) => ({
+      ...message,
+      parts: metadata?.attachments.length
+        ? [
+            ...parts,
+            {
+              type: "text" as const,
+              content: "[Earlier attachments are no longer available.]",
+            },
+          ]
+        : parts,
+    })),
     threadId,
     runId,
     abortController,
@@ -68,8 +103,7 @@ async function createChatResponse(
   });
   const prompt = messages
     .find(({ role }) => role === "user")
-    ?.parts.filter(({ type }) => type === "text")
-    .map(({ content }) => content)
+    ?.parts.flatMap((part) => (part.type === "text" ? [part.content] : []))
     .join(" ")
     .trim();
   const responseStream =

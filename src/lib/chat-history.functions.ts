@@ -8,7 +8,7 @@ import {
   pinChatInput,
   renameChatInput,
   saveChatInput,
-  transcript,
+  savedTranscript,
 } from "#/lib/chat-history";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
@@ -49,7 +49,7 @@ export const getChat = createServerFn({ method: "GET" })
 
     const chat: SavedChat = {
       ...row,
-      messages: transcript.parse(JSON.parse(row.messages)),
+      messages: savedTranscript.parse(JSON.parse(row.messages)),
     };
     return { status: "found", chat } as const;
   });
@@ -63,12 +63,16 @@ export const saveChat = createServerFn({ method: "POST" })
       if (!(await isCurrentUser(userId)))
         return { status: "unauthorized" } as const;
 
-      const prompt = messages
-        .find(({ role }) => role === "user")
-        ?.parts.filter(({ type }) => type === "text")
-        .map(({ content }) => content)
+      const openingMessage = messages.find(({ role }) => role === "user");
+      const prompt = openingMessage?.parts
+        .flatMap((part) => (part.type === "text" ? [part.content] : []))
         .join(" ");
-      const fallbackTitle = openingPromptTitle(prompt ?? "");
+      const attachmentName = openingMessage?.metadata?.attachments[0]?.name;
+      const fallbackTitle =
+        openingPromptTitle(prompt ?? "") ||
+        (attachmentName
+          ? openingPromptTitle(attachmentName) || "Attachment"
+          : "");
       if (!fallbackTitle) return { status: "invalid" } as const;
 
       const serialized = JSON.stringify(messages);

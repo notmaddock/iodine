@@ -1,3 +1,8 @@
+import {
+  attachmentLabel,
+  documentAttachment,
+  imageAttachment,
+} from "#/lib/chat-attachments";
 import { z } from "zod";
 
 export interface ChatSummary {
@@ -34,23 +39,50 @@ export const transcript = z
     z.object({
       id: z.string().min(1),
       role: z.enum(["user", "assistant"]),
+      metadata: z.object({ attachments: z.array(attachmentLabel) }).optional(),
       parts: z.array(
-        z.object({ type: z.enum(["text", "thinking"]), content: z.string() }),
+        z.discriminatedUnion("type", [
+          z.object({ type: z.literal("text"), content: z.string() }),
+          z.object({ type: z.literal("thinking"), content: z.string() }),
+          imageAttachment,
+          documentAttachment,
+        ]),
       ),
     }),
   )
   .min(1);
+
+export const savedTranscript = transcript.transform((messages) =>
+  messages.map(({ id, role, metadata, parts }) => {
+    const attachments = [
+      ...(metadata?.attachments ?? []),
+      ...parts.flatMap((part) =>
+        part.type === "image" || part.type === "document"
+          ? [{ type: part.type, name: part.metadata.name }]
+          : [],
+      ),
+    ];
+    return {
+      id,
+      role,
+      parts: parts.filter(
+        (part) => part.type === "text" || part.type === "thinking",
+      ),
+      ...(attachments.length ? { metadata: { attachments } } : {}),
+    };
+  }),
+);
 
 export const saveChatInput = chatOwner.extend({
   id: chatId,
   revision: chatId,
   previousRevision: chatId.nullable(),
   title: generatedChatTitle.optional(),
-  messages: transcript,
+  messages: savedTranscript,
 });
 
 export interface SavedChat {
   id: string;
-  messages: z.output<typeof transcript>;
+  messages: z.output<typeof savedTranscript>;
   revision: string;
 }
