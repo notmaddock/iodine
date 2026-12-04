@@ -5,14 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import {
-  attachmentBudget,
-  attachmentDataUrl,
-  imageLimit,
-  imageMimeTypes,
-  pdfMimeType,
-  supportsAttachment,
-} from "#/lib/chat-attachments";
+import { attachmentDataUrl } from "#/lib/chat-attachments";
 import type { ChatAttachment } from "#/lib/chat-attachments";
 import { ModelSelector } from "#/components/model-selector";
 import {
@@ -26,19 +19,8 @@ import type { ChatModel } from "#/lib/chat-models";
 import { cn } from "#/lib/utils";
 import { ArrowUp, Paperclip, Plus, Square } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
-
-function readFileContents(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      resolve(result.slice(result.indexOf(",") + 1));
-    };
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
+import { useChatAttachments } from "#/lib/use-chat-attachments";
+import type { HistoryAttachment } from "#/lib/use-chat-attachments";
 
 export function ChatComposer({
   draft,
@@ -57,10 +39,7 @@ export function ChatComposer({
   autoFocus: boolean;
   isLoading: boolean;
   disabled: boolean;
-  historyAttachments: {
-    type: ChatAttachment["type"];
-    source: { value: string };
-  }[];
+  historyAttachments: HistoryAttachment[];
   onSend: (
     prompt: string,
     model: ChatModel["id"],
@@ -73,92 +52,19 @@ export function ChatComposer({
   const [effortIndex, setEffortIndex] = useState(0);
   const effort = model.efforts[effortIndex];
   const prompt = draft.trim();
-  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
-  const [reading, setReading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const readingFiles = useRef(false);
-  const combined = [...historyAttachments, ...attachments];
+  const {
+    attachments,
+    reading,
+    acceptsDocuments,
+    addFiles,
+    canUseModel,
+    isReading,
+    clearAttachments,
+    removeAttachment,
+  } = useChatAttachments(model, historyAttachments, disabled || isLoading);
   const canSend =
     Boolean(prompt || attachments.length) && !reading && !disabled;
-  const acceptsDocuments = supportsAttachment(model, "document");
-
-  async function addFiles(files: File[]) {
-    if (!files.length || disabled || isLoading || readingFiles.current) return;
-    readingFiles.current = true;
-    setReading(true);
-    const added: ChatAttachment[] = [];
-    let size = combined.reduce(
-      (total, part) => total + part.source.value.length,
-      0,
-    );
-    let images = combined.filter(({ type }) => type === "image").length;
-
-    try {
-      for (const file of files) {
-        const imageMimeType = imageMimeTypes.find(
-          (mimeType) => mimeType === file.type,
-        );
-        const type = imageMimeType
-          ? "image"
-          : file.type === pdfMimeType
-            ? "document"
-            : undefined;
-        if (!type || !supportsAttachment(model, type)) {
-          toast(`${model.label} can’t attach ${file.name}.`, {
-            description: acceptsDocuments
-              ? "Use PNG, JPEG, WebP, or PDF."
-              : "Use PNG, JPEG, or WebP.",
-          });
-          continue;
-        }
-        if (!file.size) {
-          toast(`${file.name} is empty.`);
-          continue;
-        }
-        const encodedSize = Math.ceil(file.size / 3) * 4;
-        if (size + encodedSize > attachmentBudget) {
-          toast(`${file.name} exceeds the attachment limit.`, {
-            description:
-              "The active conversation can send up to 8 MB of files per request.",
-          });
-          continue;
-        }
-        if (type === "image" && images >= imageLimit) {
-          toast("This chat can hold up to 8 images.");
-          continue;
-        }
-        try {
-          const value = await readFileContents(file);
-          const metadata = {
-            name:
-              file.name.slice(0, 255) ||
-              (imageMimeType ? "Image" : "Document.pdf"),
-          };
-          added.push(
-            imageMimeType
-              ? {
-                  type: "image",
-                  source: { type: "data", mimeType: imageMimeType, value },
-                  metadata,
-                }
-              : {
-                  type: "document",
-                  source: { type: "data", mimeType: pdfMimeType, value },
-                  metadata,
-                },
-          );
-          size += encodedSize;
-          if (imageMimeType) images++;
-        } catch {
-          toast(`Couldn’t read ${file.name}.`);
-        }
-      }
-      setAttachments((current) => [...current, ...added]);
-    } finally {
-      readingFiles.current = false;
-      setReading(false);
-    }
-  }
 
   return (
     <form
@@ -168,9 +74,9 @@ export function ChatComposer({
       )}
       onSubmit={(event) => {
         event.preventDefault();
-        if (isLoading || !canSend || readingFiles.current) return;
+        if (isLoading || !canSend || isReading()) return;
         onSend(prompt, model.id, effort, attachments);
-        setAttachments([]);
+        clearAttachments();
       }}
     >
       <input
@@ -196,11 +102,7 @@ export function ChatComposer({
                     ? attachmentDataUrl(attachment)
                     : undefined
                 }
-                onRemove={() =>
-                  setAttachments((current) =>
-                    current.filter((_, item) => item !== index),
-                  )
-                }
+                onRemove={() => removeAttachment(index)}
               />
             ))}
           </div>
@@ -269,13 +171,7 @@ export function ChatComposer({
             model={model}
             effortIndex={effortIndex}
             onModelChange={(next) => {
-              if (readingFiles.current) return;
-              if (
-                combined.some(({ type }) => !supportsAttachment(next, type))
-              ) {
-                toast(`${next.label} doesn’t support the files in this chat.`);
-                return;
-              }
+              if (!canUseModel(next)) return;
               setModel(next);
               const matchingIndex = next.efforts.indexOf(effort as never);
               setEffortIndex(matchingIndex >= 0 ? matchingIndex : 0);
