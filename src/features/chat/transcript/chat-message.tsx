@@ -17,6 +17,19 @@ import { parseMarkdownIntoBlocks, Streamdown } from "streamdown";
 
 const savedAttachments = z.array(attachmentLabel);
 
+async function loadMermaidPlugin(): Promise<DiagramPlugin> {
+  const [{ mermaid: plugin }, { default: engine }, { default: elkLayouts }] =
+    await Promise.all([
+      import("@streamdown/mermaid"),
+      import("mermaid"),
+      import("@mermaid-js/layout-elk"),
+    ]);
+  engine.registerLayoutLoaders(elkLayouts);
+  return plugin;
+}
+
+let mermaidPlugin: Promise<DiagramPlugin> | undefined;
+
 const mermaid: DiagramPlugin = {
   name: "mermaid",
   type: "diagram",
@@ -31,8 +44,12 @@ const mermaid: DiagramPlugin = {
         if (import.meta.env.SSR) {
           throw new Error("Mermaid rendering requires a browser.");
         }
-        const { mermaid: plugin }: { mermaid: DiagramPlugin } =
-          await import("@streamdown/mermaid");
+        const plugin = await (mermaidPlugin ??= loadMermaidPlugin().catch(
+          (error) => {
+            mermaidPlugin = undefined;
+            throw error;
+          },
+        ));
         return plugin.getMermaid(config).render(id, source);
       },
     };
@@ -48,6 +65,7 @@ const markdownPlugins = {
 const darkMarkdownPlugins = { ...markdownPlugins };
 const lightMermaid = {
   config: {
+    layout: "elk",
     theme: "base",
     fontFamily: "Geist Variable, sans-serif",
     themeVariables: {
