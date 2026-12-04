@@ -1,10 +1,11 @@
 import { FlameIcon, PlugIcon } from "lucide-react";
 
-import { siCloudflare, siGithub } from "simple-icons";
+import { siCloudflare, siGithub, siWolfram } from "simple-icons";
 
 const paths = new Map([
   [siGithub.title, siGithub.path],
   [siCloudflare.title, siCloudflare.path],
+  [siWolfram.title, siWolfram.path],
 ]);
 
 export function ServerIcon({ brand }: { brand: string }) {

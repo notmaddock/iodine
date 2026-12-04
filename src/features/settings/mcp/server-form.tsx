@@ -2,7 +2,7 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Switch } from "#/components/ui/switch";
 import { SettingsSelect } from "../settings-select";
-import { firecrawlEndpoints } from "./contracts";
+import { firecrawlEndpoints, wolframAuthMode } from "./contracts";
 import type { ServerConfig } from "./contracts";
 
 export type ServerDraft = ServerConfig & {
@@ -18,7 +18,7 @@ export function ServerForm({
   onCancel,
 }: {
   draft: ServerDraft;
-  original?: ServerConfig;
+  original?: ServerConfig & { hasBearer: boolean };
   busy: boolean;
   onChange: (draft: ServerDraft) => void;
   onSave: () => void;
@@ -29,6 +29,13 @@ export function ServerForm({
     (original?.mode !== undefined &&
       original.mode !== "none" &&
       original.url === firecrawlEndpoints[original.mode]);
+  const wolframMode = wolframAuthMode(draft.url);
+  const tokenLabel =
+    wolframMode === "bearer"
+      ? "Wolfram MCP Service API key"
+      : isFirecrawl
+        ? "Firecrawl API key"
+        : "Bearer token";
 
   return (
     <form
@@ -51,42 +58,71 @@ export function ServerForm({
         <Input
           type="url"
           required
-          readOnly={isFirecrawl}
+          readOnly={
+            isFirecrawl || Boolean(wolframAuthMode(original?.url ?? ""))
+          }
           value={draft.url}
-          onChange={(e) => onChange({ ...draft, url: e.target.value })}
+          onChange={(e) => {
+            const url = e.target.value;
+            onChange({
+              ...draft,
+              url,
+              token:
+                wolframMode || wolframAuthMode(url) ? undefined : draft.token,
+            });
+          }}
         />
       </label>
-      <SettingsSelect<ServerConfig["mode"]>
-        label="Authentication"
-        value={draft.mode}
-        disabled={busy}
-        items={[
-          { value: "oauth", label: "OAuth" },
-          { value: "bearer", label: isFirecrawl ? "API key" : "Bearer token" },
-          ...(!isFirecrawl ? [{ value: "none" as const, label: "None" }] : []),
-        ]}
-        onChange={(mode) =>
-          onChange({
-            ...draft,
-            mode,
-            url:
-              isFirecrawl && mode !== "none"
-                ? firecrawlEndpoints[mode]
-                : draft.url,
-            token: isFirecrawl ? undefined : draft.token,
-          })
-        }
-      />
-      {draft.mode === "bearer" && (
+      {wolframMode ? (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>
+            {wolframMode === "none"
+              ? "Wolfram Cloud MCP is public and requires no credentials."
+              : "Use the API key from your Wolfram MCP Service subscription."}
+          </p>
+        </div>
+      ) : (
+        <SettingsSelect<ServerConfig["mode"]>
+          label="Authentication"
+          value={draft.mode}
+          disabled={busy}
+          items={[
+            { value: "oauth", label: "OAuth" },
+            {
+              value: "bearer",
+              label: isFirecrawl ? "API key" : "Bearer token",
+            },
+            ...(!isFirecrawl
+              ? [{ value: "none" as const, label: "None" }]
+              : []),
+          ]}
+          onChange={(mode) =>
+            onChange({
+              ...draft,
+              mode,
+              url:
+                isFirecrawl && mode !== "none"
+                  ? firecrawlEndpoints[mode]
+                  : draft.url,
+              token: isFirecrawl ? undefined : draft.token,
+            })
+          }
+        />
+      )}
+      {(wolframMode ?? draft.mode) === "bearer" && (
         <label className="block">
-          {isFirecrawl ? "Firecrawl API key" : "Bearer token"}
+          {tokenLabel}
           <Input
             type="password"
             autoComplete="new-password"
-            required={original?.mode !== "bearer" || original.url !== draft.url}
+            required={
+              original?.mode !== "bearer" ||
+              original.url !== draft.url ||
+              (wolframMode === "bearer" && !original.hasBearer)
+            }
             value={draft.token ?? ""}
             placeholder={
-              isFirecrawl
+              isFirecrawl || wolframMode === "bearer"
                 ? "Enter or replace API key"
                 : "Enter or replace token"
             }

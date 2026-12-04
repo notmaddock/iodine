@@ -135,16 +135,18 @@ async function createChatResponse(
         name: "tool-rounds",
         onConfig(ctx, config) {
           if (ctx.phase === "init") {
-            const hasMcp = config.tools.some((tool) =>
-              tool.name.startsWith("mcp_"),
-            );
-            if (hasMcp) toolRounds = 12;
+            const mcpNames = mcp
+              .filter(({ prefix }) =>
+                config.tools.some((tool) => tool.name.startsWith(prefix)),
+              )
+              .map(({ name }) => name);
+            if (mcpNames.length) toolRounds = 12;
             return {
               systemPrompts: getChatSystemPrompts(
                 Boolean(connection),
                 generativeUiEnabled,
                 directUrls.length > 0,
-                hasMcp,
+                mcpNames,
               ),
             };
           }

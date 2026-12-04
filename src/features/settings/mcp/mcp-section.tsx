@@ -11,12 +11,19 @@ import type { ServerDraft } from "./server-form";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
-import { firecrawlEndpoints, presets, serverBrand } from "./contracts";
+import { Switch } from "#/components/ui/switch";
+import {
+  firecrawlEndpoints,
+  presets,
+  serverBrand,
+  wolframAuthMode,
+} from "./contracts";
 import {
   listServers,
   saveServer,
   removeServer,
   connectServer,
+  toggleWolfram,
 } from "./mcp.functions";
 
 export function McpSection({ open }: { open: boolean }) {
@@ -65,14 +72,49 @@ export function McpSection({ open }: { open: boolean }) {
       <Button onClick={() => retry(attempt + 1)}>Retry loading servers</Button>
     );
   if (!servers) return <p role="status">Loading servers…</p>;
+  const wolframEnabled = servers.some(
+    (server) =>
+      wolframAuthMode(server.url) === "none" &&
+      server.mode === "none" &&
+      server.enabled,
+  );
+  const otherServers = servers.filter(
+    (server) => wolframAuthMode(server.url) !== "none",
+  );
   return (
     <fieldset disabled={busy} className="space-y-4">
-      {servers.length > 0 && (
+      <div className="flex items-center gap-3 rounded-xl border p-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
+          <ServerIcon brand="Wolfram" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <label htmlFor="mcp-wolfram" className="text-sm font-medium">
+            Wolfram|Alpha
+          </label>
+          <p
+            id="mcp-wolfram-description"
+            className="text-xs text-muted-foreground"
+          >
+            Let your agent solve complex math problems, convert units, and look
+            up scientific facts.
+          </p>
+        </div>
+        <Switch
+          id="mcp-wolfram"
+          aria-describedby="mcp-wolfram-description"
+          checked={wolframEnabled}
+          disabled={busy}
+          onCheckedChange={(enabled) =>
+            void run(() => toggleWolfram({ data: enabled }))
+          }
+        />
+      </div>
+      {otherServers.length > 0 && (
         <ul
           aria-label="MCP servers"
           className="divide-y rounded-xl border px-3"
         >
-          {servers.map((server) => (
+          {otherServers.map((server) => (
             <li
               key={server.id}
               className="flex min-w-0 items-center gap-3 py-3"
@@ -120,7 +162,14 @@ export function McpSection({ open }: { open: boolean }) {
                   <MoreHorizontalIcon />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setDraft(server)}>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      setDraft({
+                        ...server,
+                        mode: wolframAuthMode(server.url) ?? server.mode,
+                      })
+                    }
+                  >
                     Edit
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => test(server.id)}>
@@ -152,7 +201,12 @@ export function McpSection({ open }: { open: boolean }) {
           onCancel={() => setDraft(undefined)}
           onSave={() =>
             void run(async () => {
-              await saveServer({ data: draft });
+              await saveServer({
+                data: {
+                  ...draft,
+                  mode: wolframAuthMode(draft.url) ?? draft.mode,
+                },
+              });
               setDraft(undefined);
             })
           }

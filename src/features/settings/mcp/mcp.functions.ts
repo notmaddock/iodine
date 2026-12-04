@@ -3,7 +3,7 @@ import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { getAuthSession } from "#/features/auth/auth.server";
 import { z } from "zod";
 import { config } from "./contracts";
-import { list, save, remove } from "./settings.server";
+import { list, save, remove, setWolframEnabled } from "./settings.server";
 import { connect } from "./connection.server";
 
 async function user() {
@@ -15,6 +15,9 @@ async function user() {
 export const listServers = createServerFn({ method: "GET" }).handler(async () =>
   list(await user()),
 );
+export const toggleWolfram = createServerFn({ method: "POST" })
+  .validator(z.boolean())
+  .handler(async ({ data }) => setWolframEnabled(await user(), data));
 export const saveServer = createServerFn({ method: "POST" })
   .validator(
     config.extend({

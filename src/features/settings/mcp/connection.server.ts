@@ -1,7 +1,10 @@
 import "@tanstack/react-start/server-only";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type {
   OAuthClientProvider,
   OAuthDiscoveryState,
@@ -14,7 +17,7 @@ import { symmetricEncrypt, symmetricDecrypt } from "better-auth/crypto";
 import { env as bindings } from "cloudflare:workers";
 import { env } from "#/env";
 import { validateDestination } from "#/lib/public-url.server";
-import { firecrawlEndpoints, presets } from "./contracts";
+import { firecrawlEndpoints, presets, wolframAuthMode } from "./contracts";
 import { credentialKey } from "./settings.server";
 import type { ServerRow } from "./settings.server";
 
@@ -24,6 +27,8 @@ export function connection(
   signal: AbortSignal,
   interactive = false,
 ) {
+  const endpoint = new URL(row.url);
+  const wolframMode = wolframAuthMode(endpoint.href);
   const encryptionKey = credentialKey(row.user_id, row.id, row.url);
   const decrypt = (data: string) =>
     symmetricDecrypt({ key: encryptionKey, data });
@@ -125,7 +130,7 @@ export function connection(
       redirect = url.href;
     },
   };
-  const transport = new StreamableHTTPClientTransport(new URL(row.url), {
+  const transport = new StreamableHTTPClientTransport(endpoint, {
     authProvider: row.mode === "oauth" ? provider : undefined,
     async fetch(input, init) {
       const url = new URL(input instanceof Request ? input.url : input);
@@ -137,9 +142,13 @@ export function connection(
       ]);
       await validateDestination(url, timeout);
       const headers = new Headers(init?.headers);
-      if (row.mode === "bearer" && url.href === new URL(row.url).href) {
+      if (url.href === endpoint.href && wolframMode && row.mode !== wolframMode)
+        throw new Error("Update the authentication method in MCP settings.");
+      if (row.mode === "bearer" && url.href === endpoint.href) {
         if (row.bearer)
           headers.set("Authorization", "Bearer " + (await decrypt(row.bearer)));
+        else if (wolframMode === "bearer")
+          throw new Error("Enter your Wolfram MCP Service API key.");
         else if (url.href.replace(/\/$/, "") === firecrawlEndpoints.bearer)
           throw new Error("Enter a Firecrawl API key in MCP settings.");
       }
@@ -193,9 +202,18 @@ export async function connect(user: string, id: string) {
     await conn.client.connect(conn.transport);
     await conn.client.listTools();
     return null;
-  } catch {
+  } catch (error) {
     const url = conn.redirect();
     if (url) return url;
+    if (
+      wolframAuthMode(row.url) === "bearer" &&
+      (!row.bearer ||
+        (error instanceof StreamableHTTPError &&
+          [401, 403].includes(error.code ?? 0)))
+    )
+      throw new Error(
+        "Wolfram MCP Service requires a valid subscription API key.",
+      );
     throw new Error("Connection failed. Check the endpoint and credentials.");
   } finally {
     await conn.close();
