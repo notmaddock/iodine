@@ -7,9 +7,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "#/components/ui/dialog";
-import { GlobeIcon, LoaderCircleIcon, PaletteIcon, XIcon } from "lucide-react";
+import {
+  GlobeIcon,
+  LoaderCircleIcon,
+  PaletteIcon,
+  PanelsTopLeftIcon,
+  XIcon,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { AppearanceSection } from "./appearance/appearance-section";
+import { GenerativeUiSection } from "./generative-ui/generative-ui-section";
 import { useAccountSettings } from "./use-account-settings";
 import { WebSearchSection } from "./web-search/web-search-section";
 
@@ -26,6 +33,13 @@ const sections = [
     label: "Web search",
     icon: GlobeIcon,
     Panel: WebSearchSection,
+    needsAccountSettings: true,
+  },
+  {
+    id: "generative-ui",
+    label: "Generative UI",
+    icon: PanelsTopLeftIcon,
+    Panel: GenerativeUiSection,
     needsAccountSettings: true,
   },
 ] as const;

@@ -1,5 +1,6 @@
 import {
   getAccountSettings,
+  saveGenerativeUiSetting,
   saveWebSearchSettings,
 } from "#/features/settings/settings.functions";
 import type { SearchProvider } from "#/features/settings/web-search/contracts";
@@ -19,6 +20,8 @@ export function useAccountSettings(userId: string, open: boolean) {
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [savingGenerativeUi, setSavingGenerativeUi] = useState(false);
+  const savingGenerativeUiRef = useRef(false);
 
   useEffect(() => {
     if (!open || settings) return;
@@ -76,5 +79,32 @@ export function useAccountSettings(userId: string, open: boolean) {
     }
   }
 
-  return { settings, loadFailed, retryLoad, webSearch: { saving, save } };
+  async function saveGenerativeUi(enabled: boolean) {
+    if (!settings || savingGenerativeUiRef.current) return;
+    savingGenerativeUiRef.current = true;
+    setSavingGenerativeUi(true);
+    try {
+      const updated = await saveGenerativeUiSetting({
+        data: { userId, enabled },
+      });
+      setSettings(
+        (previous) => previous && { ...previous, generativeUi: updated },
+      );
+    } catch {
+      toast.error("Couldn’t save Generative UI settings. Try again.", {
+        id: "generative-ui-save",
+      });
+    } finally {
+      savingGenerativeUiRef.current = false;
+      setSavingGenerativeUi(false);
+    }
+  }
+
+  return {
+    settings,
+    loadFailed,
+    retryLoad,
+    webSearch: { saving, save },
+    generativeUi: { saving: savingGenerativeUi, save: saveGenerativeUi },
+  };
 }

@@ -1,4 +1,5 @@
 import { getChatSystemPrompts } from "#/features/chat/chat-prompt.server";
+import { readGenerativeUiSetting } from "#/features/settings/generative-ui/settings.server";
 import { getSearchConnection } from "#/features/settings/web-search/settings.server";
 import { createWebSearchTool } from "#/features/chat/web-search-tool.server";
 import {
@@ -80,7 +81,10 @@ async function createChatResponse(
 
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
-  const connection = await getSearchConnection(session.user.id);
+  const [connection, generativeUiEnabled] = await Promise.all([
+    getSearchConnection(session.user.id),
+    readGenerativeUiSetting(session.user.id),
+  ]);
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
     const content = parts.filter(
       (part) => part.type !== "tool-call" && part.type !== "tool-result",
@@ -100,7 +104,10 @@ async function createChatResponse(
       tools: [createWebSearchTool(connection, signal)],
       agentLoopStrategy: maxIterations(4),
     }),
-    systemPrompts: getChatSystemPrompts(Boolean(connection)),
+    systemPrompts: getChatSystemPrompts(
+      Boolean(connection),
+      generativeUiEnabled,
+    ),
     threadId,
     runId,
     abortController,

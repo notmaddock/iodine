@@ -1,9 +1,25 @@
 import { CodeBlock } from "#/features/chat/transcript/code-block";
 import { cn } from "#/lib/utils";
-import { isValidElement } from "react";
+import { isValidElement, lazy, Suspense, useContext } from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
-import { defaultComponents } from "streamdown";
+import {
+  defaultComponents,
+  StreamdownContext,
+  useIsCodeFenceIncomplete,
+} from "streamdown";
 import type { ExtraProps } from "streamdown";
+
+const GeneratedUi = lazy(() => import("../generative-ui/generated-ui"));
+
+function OpenUiFence({ code }: { code: string }) {
+  const { isAnimating } = useContext(StreamdownContext);
+  const isIncomplete = useIsCodeFenceIncomplete();
+  return (
+    <Suspense fallback={<span role="status">Loading generated UI…</span>}>
+      <GeneratedUi code={code} isIncomplete={isIncomplete && isAnimating} />
+    </Suspense>
+  );
+}
 
 const languagePattern = /language-([^\s]+)/;
 
@@ -65,6 +81,8 @@ export function MarkdownCode({
     );
   }
   const code = stripTrailingNewline(extractCodeText(children));
+
+  if (language === "openui-lang") return <OpenUiFence code={code} />;
 
   return <CodeBlock code={code} language={language} />;
 }

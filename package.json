@@ -23,6 +23,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/oxanium": "^5.3.0",
     "@mermaid-js/layout-elk": "^0.2.3",
+    "@openuidev/react-lang": "^1.2.0",
     "@shadcn/react": "^0.3.1",
     "@streamdown/math": "^1.0.4",
     "@streamdown/mermaid": "^1.0.4",
