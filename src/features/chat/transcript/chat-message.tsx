@@ -1,3 +1,5 @@
+import { WebSearchTrace } from "#/features/chat/transcript/web-search-trace";
+import { searchToolName } from "#/features/settings/web-search/contracts";
 import { attachmentLabel } from "#/features/chat/chat-attachments";
 import { z } from "zod";
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
@@ -128,8 +130,9 @@ export function ChatMessage({
         .join("\n\n");
   const hasVisiblePart = message.parts.some(
     (part) =>
-      (part.type === "thinking" || part.type === "text") &&
-      Boolean(part.content),
+      (part.type === "tool-call" && part.name === searchToolName) ||
+      ((part.type === "thinking" || part.type === "text") &&
+        Boolean(part.content)),
   );
   const thinking =
     streaming && !message.parts.some((part) => part.type === "text");
@@ -147,6 +150,15 @@ export function ChatMessage({
               />
             ))}
           {message.parts.map((part, index) => {
+            if (part.type === "tool-call" && part.name === searchToolName) {
+              return (
+                <WebSearchTrace
+                  key={part.id}
+                  part={part}
+                  streaming={streaming}
+                />
+              );
+            }
             if (part.type === "thinking" && part.content) {
               return (
                 <Reasoning

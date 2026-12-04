@@ -1,0 +1,54 @@
+import { getAuthSession } from "#/features/auth/auth.server";
+import { searchProvider } from "#/features/settings/web-search/contracts";
+import {
+  publicSearchSettings,
+  readSearchSettings,
+  writeSearchSettings,
+} from "#/features/settings/web-search/settings.server";
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+async function requireSettingsUser(userId: string) {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const session = await getAuthSession(getRequest());
+  if (session?.user.id !== userId)
+    throw new Error("Your session changed. Sign in again.");
+}
+
+export const getAccountSettings = createServerFn({ method: "GET" })
+  .validator(z.object({ userId: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireSettingsUser(data.userId);
+    return {
+      webSearch: publicSearchSettings(await readSearchSettings(data.userId)),
+    };
+  });
+
+const key = z
+  .string()
+  .trim()
+  .min(1)
+  .max(512)
+  .regex(/^[\x21-\x7E]+$/)
+  .nullable()
+  .optional();
+
+export const saveWebSearchSettings = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      userId: z.string().min(1),
+      enabled: z.boolean(),
+      provider: searchProvider,
+      keys: z.object({ langsearch: key, tavily: key }),
+    }),
+  )
+  .handler(async ({ data }) => {
+    await requireSettingsUser(data.userId);
+    return writeSearchSettings(
+      data.userId,
+      data.enabled,
+      data.provider,
+      data.keys,
+    );
+  });

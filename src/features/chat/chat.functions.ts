@@ -1,3 +1,6 @@
+import { getChatSystemPrompts } from "#/features/chat/chat-prompt.server";
+import { getSearchConnection } from "#/features/settings/web-search/settings.server";
+import { createWebSearchTool } from "#/features/chat/web-search-tool.server";
 import {
   attachmentBudget,
   imageLimit,
@@ -11,6 +14,7 @@ import {
   chat,
   createModel,
   extendAdapter,
+  maxIterations,
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 import { createMistralText } from "@tanstack/ai-mistral";
@@ -43,7 +47,8 @@ async function createChatResponse(
   request: Request,
   { messages, threadId, runId, options }: z.output<typeof chatRequest>,
 ) {
-  if (!(await getAuthSession(request))) {
+  const session = await getAuthSession(request);
+  if (!session) {
     return new Response("Sign in to chat.", { status: 401 });
   }
   const model = chatModels.find(({ id }) => id === options.model);
@@ -75,20 +80,27 @@ async function createChatResponse(
 
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
+  const connection = await getSearchConnection(session.user.id);
+  const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
+    const content = parts.filter(
+      (part) => part.type !== "tool-call" && part.type !== "tool-result",
+    );
+    if (metadata?.attachments?.length) {
+      content.push({
+        type: "text",
+        content: "[Earlier attachments are no longer available.]",
+      });
+    }
+    return content.length ? [{ ...message, parts: content }] : [];
+  });
   const stream = chat({
     adapter: mistralText(model.id, env.MISTRAL_API_KEY),
-    messages: messages.map(({ metadata, parts, ...message }) => ({
-      ...message,
-      parts: metadata?.attachments.length
-        ? [
-            ...parts,
-            {
-              type: "text" as const,
-              content: "[Earlier attachments are no longer available.]",
-            },
-          ]
-        : parts,
-    })),
+    messages: modelMessages,
+    ...(connection && {
+      tools: [createWebSearchTool(connection, signal)],
+      agentLoopStrategy: maxIterations(4),
+    }),
+    systemPrompts: getChatSystemPrompts(Boolean(connection)),
     threadId,
     runId,
     abortController,

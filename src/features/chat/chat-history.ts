@@ -1,4 +1,8 @@
 import {
+  searchOutput,
+  searchToolName,
+} from "#/features/settings/web-search/contracts";
+import {
   attachmentLabel,
   documentAttachment,
   imageAttachment,
@@ -39,11 +43,30 @@ export const transcript = z
     z.object({
       id: z.string().min(1),
       role: z.enum(["user", "assistant"]),
-      metadata: z.object({ attachments: z.array(attachmentLabel) }).optional(),
+      metadata: z
+        .object({ attachments: z.array(attachmentLabel).optional() })
+        .optional(),
       parts: z.array(
         z.discriminatedUnion("type", [
           z.object({ type: z.literal("text"), content: z.string() }),
           z.object({ type: z.literal("thinking"), content: z.string() }),
+          z.object({
+            type: z.literal("tool-call"),
+            name: z.literal(searchToolName),
+            id: z.string().min(1),
+            arguments: z.string().max(4096).catch(""),
+            state: z.enum([
+              "awaiting-input",
+              "input-streaming",
+              "input-complete",
+              "approval-requested",
+              "approval-responded",
+              "complete",
+              "error",
+            ]),
+            output: searchOutput.optional().catch(undefined),
+          }),
+          z.object({ type: z.literal("tool-result") }),
           imageAttachment,
           documentAttachment,
         ]),
@@ -66,7 +89,10 @@ export const savedTranscript = transcript.transform((messages) =>
       id,
       role,
       parts: parts.filter(
-        (part) => part.type === "text" || part.type === "thinking",
+        (part) =>
+          part.type === "text" ||
+          part.type === "thinking" ||
+          part.type === "tool-call",
       ),
       ...(attachments.length ? { metadata: { attachments } } : {}),
     };
