@@ -4,10 +4,23 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/jetbrains-mono";
 @import "@fontsource-variable/oxanium";
+@import "katex/dist/katex.min.css";
 
 @source "../node_modules/streamdown/dist/*.js";
+@source "../node_modules/@streamdown/math/dist/*.js";
 
 @custom-variant dark (&:is(.dark *));
+
+.chat-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.5em;
+}
+
+.chat-markdown .katex-display > .katex {
+  width: max-content;
+  min-width: 100%;
+}
 
 :root {
   color-scheme: light;

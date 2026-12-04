@@ -6,10 +6,25 @@ import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
 import { MessageScrollerItem } from "#/components/ui/message-scroller";
 import type { ChatThroughput } from "#/lib/chat-throughput";
+import { createMathPlugin } from "@streamdown/math";
 import type { UIMessage } from "@tanstack/ai";
-import { Streamdown } from "streamdown";
+import { parseMarkdownIntoBlocks, Streamdown } from "streamdown";
 
 const markdownComponents = { code: MarkdownCode };
+const markdownPlugins = {
+  math: createMathPlugin({ singleDollarTextMath: true }),
+};
+
+function parseChatMarkdown(markdown: string) {
+  return parseMarkdownIntoBlocks(markdown).map((block) =>
+    // A standalone one-line double-dollar expression should use display math.
+    block.replace(
+      /^ {0,3}\$\$((?:\\[^\r\n]|[^$\\\r\n]|\$(?!\$))+)\$\$([\t \r\n]*)$/,
+      (_, equation: string, trailingWhitespace: string) =>
+        `$$\n${equation}\n$$${trailingWhitespace}`,
+    ),
+  );
+}
 
 export function ChatMessage({
   message,
@@ -64,10 +79,12 @@ export function ChatMessage({
                 key={index}
                 isAnimating={streaming}
                 components={markdownComponents}
+                plugins={markdownPlugins}
+                parseMarkdownIntoBlocksFn={parseChatMarkdown}
                 codeBlockMaxHeight={0}
                 tableMaxHeight={0}
                 lineNumbers={false}
-                className="min-w-0 leading-relaxed break-words"
+                className="chat-markdown min-w-0 leading-relaxed break-words"
               >
                 {part.content}
               </Streamdown>
