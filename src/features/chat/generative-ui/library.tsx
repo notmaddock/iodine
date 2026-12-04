@@ -126,7 +126,7 @@ const DashboardTabs = defineComponent({
       <Tabs defaultValue="0" className="min-w-0">
         <TabsList
           aria-label="Dashboard views"
-          className="max-w-full justify-start overflow-x-auto"
+          className="max-w-full justify-start overflow-x-auto overflow-y-hidden"
         >
           {tabs.map(({ label }, index) => (
             <TabsTrigger key={index} value={String(index)} className="shrink-0">
