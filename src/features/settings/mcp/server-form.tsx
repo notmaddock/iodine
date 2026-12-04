@@ -2,9 +2,13 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Switch } from "#/components/ui/switch";
 import { SettingsSelect } from "../settings-select";
+import { firecrawlEndpoints } from "./contracts";
 import type { ServerConfig } from "./contracts";
 
-export type ServerDraft = ServerConfig & { token?: string };
+export type ServerDraft = ServerConfig & {
+  firecrawlPreset?: boolean;
+  token?: string;
+};
 export function ServerForm({
   draft,
   original,
@@ -20,6 +24,12 @@ export function ServerForm({
   onSave: () => void;
   onCancel: () => void;
 }) {
+  const isFirecrawl =
+    draft.firecrawlPreset ||
+    (original?.mode !== undefined &&
+      original.mode !== "none" &&
+      original.url === firecrawlEndpoints[original.mode]);
+
   return (
     <form
       className="space-y-3"
@@ -41,6 +51,7 @@ export function ServerForm({
         <Input
           type="url"
           required
+          readOnly={isFirecrawl}
           value={draft.url}
           onChange={(e) => onChange({ ...draft, url: e.target.value })}
         />
@@ -51,20 +62,34 @@ export function ServerForm({
         disabled={busy}
         items={[
           { value: "oauth", label: "OAuth" },
-          { value: "bearer", label: "Bearer token" },
-          { value: "none", label: "None" },
+          { value: "bearer", label: isFirecrawl ? "API key" : "Bearer token" },
+          ...(!isFirecrawl ? [{ value: "none" as const, label: "None" }] : []),
         ]}
-        onChange={(mode) => onChange({ ...draft, mode })}
+        onChange={(mode) =>
+          onChange({
+            ...draft,
+            mode,
+            url:
+              isFirecrawl && mode !== "none"
+                ? firecrawlEndpoints[mode]
+                : draft.url,
+            token: isFirecrawl ? undefined : draft.token,
+          })
+        }
       />
       {draft.mode === "bearer" && (
         <label className="block">
-          Bearer token
+          {isFirecrawl ? "Firecrawl API key" : "Bearer token"}
           <Input
             type="password"
             autoComplete="new-password"
             required={original?.mode !== "bearer" || original.url !== draft.url}
             value={draft.token ?? ""}
-            placeholder="Enter or replace token"
+            placeholder={
+              isFirecrawl
+                ? "Enter or replace API key"
+                : "Enter or replace token"
+            }
             onChange={(e) =>
               onChange({ ...draft, token: e.target.value || undefined })
             }

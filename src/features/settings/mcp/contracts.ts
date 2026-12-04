@@ -1,8 +1,14 @@
 import { z } from "zod";
 
+export const firecrawlEndpoints = {
+  oauth: "https://mcp.firecrawl.dev/v2/mcp-oauth",
+  bearer: "https://mcp.firecrawl.dev/v2/mcp",
+} as const;
+
 export const presets = [
   { name: "GitHub", url: "https://api.githubcopilot.com/mcp/" },
   { name: "Cloudflare", url: "https://mcp.cloudflare.com/mcp" },
+  { name: "Firecrawl", url: firecrawlEndpoints.oauth },
 ];
 export const config = z.object({
   id: z.uuid(),
@@ -14,9 +20,10 @@ export const config = z.object({
 export type ServerConfig = z.infer<typeof config>;
 
 export function serverBrand(url: string) {
+  const endpoint = url.replace(/\/$/, "");
+  if (endpoint === firecrawlEndpoints.bearer) return "Firecrawl";
   return (
-    presets.find((p) => p.url.replace(/\/$/, "") === url.replace(/\/$/, ""))
-      ?.name ?? "custom"
+    presets.find((p) => p.url.replace(/\/$/, "") === endpoint)?.name ?? "custom"
   );
 }
 export const mcpCallDetails = z.object({

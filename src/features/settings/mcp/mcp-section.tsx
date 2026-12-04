@@ -11,7 +11,7 @@ import type { ServerDraft } from "./server-form";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
-import { presets, serverBrand } from "./contracts";
+import { firecrawlEndpoints, presets, serverBrand } from "./contracts";
 import {
   listServers,
   saveServer,
@@ -169,6 +169,7 @@ export function McpSection({ open }: { open: boolean }) {
                   id: crypto.randomUUID(),
                   enabled: true,
                   mode: "oauth",
+                  firecrawlPreset: p.url === firecrawlEndpoints.oauth,
                 })
               }
             >

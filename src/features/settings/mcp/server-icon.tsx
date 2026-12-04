@@ -1,4 +1,4 @@
-import { PlugIcon } from "lucide-react";
+import { FlameIcon, PlugIcon } from "lucide-react";
 
 import { siCloudflare, siGithub } from "simple-icons";
 
@@ -8,6 +8,9 @@ const paths = new Map([
 ]);
 
 export function ServerIcon({ brand }: { brand: string }) {
+  if (brand === "Firecrawl")
+    return <FlameIcon aria-hidden="true" className="size-4 shrink-0" />;
+
   const path = paths.get(brand);
   return path ? (
     <svg

@@ -14,7 +14,7 @@ import { symmetricEncrypt, symmetricDecrypt } from "better-auth/crypto";
 import { env as bindings } from "cloudflare:workers";
 import { env } from "#/env";
 import { validateDestination } from "#/lib/public-url.server";
-import { presets } from "./contracts";
+import { firecrawlEndpoints, presets } from "./contracts";
 import { credentialKey } from "./settings.server";
 import type { ServerRow } from "./settings.server";
 
@@ -137,12 +137,12 @@ export function connection(
       ]);
       await validateDestination(url, timeout);
       const headers = new Headers(init?.headers);
-      if (
-        row.mode === "bearer" &&
-        row.bearer &&
-        url.href === new URL(row.url).href
-      )
-        headers.set("Authorization", "Bearer " + (await decrypt(row.bearer)));
+      if (row.mode === "bearer" && url.href === new URL(row.url).href) {
+        if (row.bearer)
+          headers.set("Authorization", "Bearer " + (await decrypt(row.bearer)));
+        else if (url.href.replace(/\/$/, "") === firecrawlEndpoints.bearer)
+          throw new Error("Enter a Firecrawl API key in MCP settings.");
+      }
       const response = await fetch(url, {
         ...init,
         headers,
