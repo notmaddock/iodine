@@ -6,13 +6,70 @@ import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
 import { MessageScrollerItem } from "#/components/ui/message-scroller";
 import type { ChatThroughput } from "#/lib/chat-throughput";
+import { useResolvedTheme } from "#/lib/theme";
 import { createMathPlugin } from "@streamdown/math";
 import type { UIMessage } from "@tanstack/ai";
+import type { DiagramPlugin } from "streamdown";
 import { parseMarkdownIntoBlocks, Streamdown } from "streamdown";
+
+const mermaid: DiagramPlugin = {
+  name: "mermaid",
+  type: "diagram",
+  language: "mermaid",
+  getMermaid(config) {
+    return {
+      initialize(nextConfig) {
+        config = nextConfig;
+      },
+      async render(id, source) {
+        // Streamdown recognizes the fence on the server and renders it on demand in the browser.
+        if (import.meta.env.SSR) {
+          throw new Error("Mermaid rendering requires a browser.");
+        }
+        const { mermaid: plugin }: { mermaid: DiagramPlugin } =
+          await import("@streamdown/mermaid");
+        return plugin.getMermaid(config).render(id, source);
+      },
+    };
+  },
+};
 
 const markdownComponents = { code: MarkdownCode };
 const markdownPlugins = {
   math: createMathPlugin({ singleDollarTextMath: true }),
+  mermaid,
+};
+// Streamdown's memo comparison tracks plugins, but omits the Mermaid options.
+const darkMarkdownPlugins = { ...markdownPlugins };
+const lightMermaid = {
+  config: {
+    theme: "base",
+    fontFamily: "Geist Variable, sans-serif",
+    themeVariables: {
+      background: "#f8f6fc",
+      primaryColor: "#eae3f6",
+      primaryTextColor: "#302749",
+      primaryBorderColor: "#8b72b6",
+      lineColor: "#6b568a",
+      textColor: "#302749",
+      edgeLabelBackground: "#f8f6fc",
+    },
+  },
+};
+const darkMermaid = {
+  config: {
+    ...lightMermaid.config,
+    themeVariables: {
+      darkMode: true,
+      background: "#242033",
+      primaryColor: "#3f315b",
+      primaryTextColor: "#eee8fa",
+      primaryBorderColor: "#a78bd6",
+      lineColor: "#c2aedf",
+      textColor: "#eee8fa",
+      edgeLabelBackground: "#242033",
+    },
+  },
 };
 
 function parseChatMarkdown(markdown: string) {
@@ -37,6 +94,7 @@ export function ChatMessage({
   startedAt?: number;
   throughput?: ChatThroughput;
 }) {
+  const theme = useResolvedTheme();
   const user = message.role === "user";
 
   const reply = user
@@ -79,11 +137,15 @@ export function ChatMessage({
                 key={index}
                 isAnimating={streaming}
                 components={markdownComponents}
-                plugins={markdownPlugins}
+                plugins={
+                  theme === "dark" ? darkMarkdownPlugins : markdownPlugins
+                }
+                mermaid={theme === "dark" ? darkMermaid : lightMermaid}
                 parseMarkdownIntoBlocksFn={parseChatMarkdown}
                 codeBlockMaxHeight={0}
                 tableMaxHeight={0}
                 lineNumbers={false}
+                animated
                 className="chat-markdown min-w-0 leading-relaxed break-words"
               >
                 {part.content}

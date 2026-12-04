@@ -24,12 +24,19 @@ function readStoredTheme(): Theme {
   }
 }
 
+function resolveTheme(theme: Theme): "light" | "dark" {
+  return theme === "dark" ||
+    (theme === "system" && window.matchMedia(DARK_MEDIA_QUERY).matches)
+    ? "dark"
+    : "light";
+}
+
 function applyTheme(theme: Theme) {
   if (typeof document === "undefined") return;
-  const isDark =
-    theme === "dark" ||
-    (theme === "system" && window.matchMedia(DARK_MEDIA_QUERY).matches);
-  document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.classList.toggle(
+    "dark",
+    resolveTheme(theme) === "dark",
+  );
 }
 
 function getSnapshot(): Theme {
@@ -55,6 +62,7 @@ function ensureWindowListeners() {
   const handleMediaChange = () => {
     if (getSnapshot() === "system") {
       applyTheme("system");
+      notify();
     }
   };
   const handleStorage = (event: StorageEvent) => {
@@ -100,4 +108,12 @@ export function setTheme(next: Theme) {
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return { theme, setTheme };
+}
+
+export function useResolvedTheme() {
+  return useSyncExternalStore(
+    subscribe,
+    () => resolveTheme(getSnapshot()),
+    () => "light",
+  );
 }

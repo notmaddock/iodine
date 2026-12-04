@@ -8,6 +8,7 @@
 
 @source "../node_modules/streamdown/dist/*.js";
 @source "../node_modules/@streamdown/math/dist/*.js";
+@source "../node_modules/@streamdown/mermaid/dist/*.js";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -20,6 +21,15 @@
 .chat-markdown .katex-display > .katex {
   width: max-content;
   min-width: 100%;
+}
+
+.chat-markdown [data-streamdown="mermaid"] {
+  border-radius: var(--radius);
+  background-color: #f8f6fc;
+}
+
+.dark .chat-markdown [data-streamdown="mermaid"] {
+  background-color: #242033;
 }
 
 :root {
