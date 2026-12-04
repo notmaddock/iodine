@@ -26,6 +26,7 @@ export function Chat({
   setDraft,
   widthClassName,
   savedChat,
+  threadId,
   onSaved,
   onPreview,
   onTitle,
@@ -38,6 +39,7 @@ export function Chat({
   setDraft: (draft: string) => void;
   widthClassName: string;
   savedChat?: SavedChat;
+  threadId: string;
   onSaved: (chat: ChatSummary) => void;
   onPreview: (chat: ChatSummary, naming: boolean) => void;
   onTitle: (title?: string) => void;
@@ -45,7 +47,6 @@ export function Chat({
   onBusyChange: (busy: boolean) => void;
   opening: boolean;
 }) {
-  const [threadId] = useState(() => savedChat?.id ?? crypto.randomUUID());
   const [title, setTitle] = useState<string>();
   const measurement = useRef<ReturnType<typeof measureChatThroughput>>(null);
   const [throughputByMessage, setThroughputByMessage] = useState<
@@ -171,6 +172,7 @@ export function Chat({
         draft={draft}
         setDraft={setDraft}
         isEmpty={isEmpty}
+        autoFocus={!savedChat}
         isLoading={isLoading}
         disabled={saving || saveFailed || opening || auth.isPending}
         onSend={(prompt, model, effort) => {

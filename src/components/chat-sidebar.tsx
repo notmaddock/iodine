@@ -16,6 +16,7 @@ import {
 } from "#/components/ui/sidebar";
 import type { ChatSummary } from "#/lib/chat-history";
 import type { AuthControls } from "#/lib/use-auth";
+import { Link } from "@tanstack/react-router";
 import { SquarePenIcon } from "lucide-react";
 
 export function ChatSidebar({
@@ -26,7 +27,6 @@ export function ChatSidebar({
   pendingId,
   busy,
   onNewChat,
-  onOpenChat,
 }: {
   auth: AuthControls;
   history: ChatSummary[];
@@ -35,7 +35,6 @@ export function ChatSidebar({
   pendingId?: string;
   busy: boolean;
   onNewChat: () => void;
-  onOpenChat: (id: string) => Promise<boolean>;
 }) {
   const { isMobile, open, setOpenMobile } = useSidebar();
 
@@ -54,11 +53,26 @@ export function ChatSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton
               className="font-medium"
-              disabled={busy}
-              onClick={() => {
-                onNewChat();
-                setOpenMobile(false);
-              }}
+              render={
+                <Link
+                  to="/"
+                  disabled={busy}
+                  onClick={(event) => {
+                    if (
+                      busy ||
+                      event.button !== 0 ||
+                      event.defaultPrevented ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    onNewChat();
+                    setOpenMobile(false);
+                  }}
+                />
+              }
             >
               <SquarePenIcon aria-hidden="true" />
               <span>New chat</span>
@@ -90,11 +104,28 @@ export function ChatSidebar({
                     isActive={selectedId === id}
                     aria-current={selectedId === id ? "true" : undefined}
                     title={title}
-                    disabled={busy || pendingId === id}
                     aria-busy={pendingId === id || undefined}
-                    onClick={async () => {
-                      if (await onOpenChat(id)) setOpenMobile(false);
-                    }}
+                    render={
+                      <Link
+                        to="/c/$chatId"
+                        params={{ chatId: id }}
+                        disabled={busy || pendingId === id}
+                        onClick={(event) => {
+                          if (
+                            busy ||
+                            pendingId === id ||
+                            event.button !== 0 ||
+                            event.defaultPrevented ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          setOpenMobile(false);
+                        }}
+                      />
+                    }
                   >
                     <span
                       className={

@@ -8,17 +8,17 @@ import {
   validateSignInSearch,
 } from "#/lib/use-auth";
 import { useSessionDraft } from "#/lib/use-session-draft";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useMatch } from "@tanstack/react-router";
 import { useCallback } from "react";
 
 const oauthDraftKey = "iodine:oauth-draft";
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_workspace")({
   validateSearch: validateSignInSearch,
   beforeLoad: async ({ abortController }) => ({
     user: await getCurrentUser({ signal: abortController.signal }),
   }),
   loader: {
-    staleReloadMode: "blocking",
+    staleTime: 30_000,
     handler: async ({ context: { user }, abortController }) => {
       if (!user) return [];
       try {
@@ -39,10 +39,15 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { user } = Route.useRouteContext();
   const history = Route.useLoaderData();
+  const chatMatch = useMatch({
+    from: "/_workspace/c/$chatId",
+    shouldThrow: false,
+  });
+  const indexMatch = useMatch({ from: "/_workspace/", shouldThrow: false });
   const { signIn } = Route.useSearch();
   const navigate = Route.useNavigate();
   const clearSignInFailure = useCallback(() => {
-    void navigate({ search: {}, replace: true });
+    void navigate({ to: "/", search: {}, replace: true });
   }, [navigate]);
   useSignInCallback(signIn, clearSignInFailure);
 
@@ -60,9 +65,14 @@ function Home() {
         key={auth.user?.id ?? "guest"}
         auth={auth}
         initialHistory={history}
+        savedChat={chatMatch?.loaderData}
+        navigationId={chatMatch?.params.chatId}
+        showChat={Boolean(indexMatch || chatMatch?.status === "success")}
         draft={draft}
         setDraft={setDraft}
-      />
+      >
+        <Outlet />
+      </ChatWorkspace>
     </SidebarProvider>
   );
 }

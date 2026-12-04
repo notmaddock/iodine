@@ -27,7 +27,7 @@ export function ChatTranscript({
   widthClassName: string;
 }) {
   return (
-    <MessageScrollerProvider autoScroll>
+    <MessageScrollerProvider autoScroll defaultScrollPosition="start">
       <MessageScroller>
         <MessageScrollerViewport
           aria-label="Conversation"

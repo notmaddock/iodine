@@ -15,6 +15,7 @@ export function ChatComposer({
   draft,
   setDraft,
   isEmpty,
+  autoFocus,
   isLoading,
   disabled,
   onSend,
@@ -23,6 +24,7 @@ export function ChatComposer({
   draft: string;
   setDraft: (draft: string) => void;
   isEmpty: boolean;
+  autoFocus: boolean;
   isLoading: boolean;
   disabled: boolean;
   onSend: (
@@ -53,7 +55,7 @@ export function ChatComposer({
         <InputGroupTextarea
           aria-label="Prompt"
           placeholder="Ask anything"
-          autoFocus
+          autoFocus={autoFocus}
           rows={1}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

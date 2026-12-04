@@ -2,8 +2,7 @@ import { IodineLogo } from "#/components/iodine-logo";
 import { ChatSidebar } from "#/components/chat-sidebar";
 import { Chat } from "#/components/chat";
 import { SidebarTrigger, useSidebar } from "#/components/ui/sidebar";
-import { getChat } from "#/lib/chat-history.functions";
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import type { ChatSummary, SavedChat } from "#/lib/chat-history";
 import type { AuthControls } from "#/lib/use-auth";
 import { cn } from "#/lib/utils";
@@ -19,6 +18,7 @@ import {
 } from "#/components/ui/dropdown-menu";
 import { Columns2Icon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 const chatWidthKey = "iodine:chat-width";
@@ -32,11 +32,19 @@ const defaultChatWidth = chatWidths[1];
 export function ChatWorkspace({
   auth,
   initialHistory,
+  savedChat,
+  navigationId,
+  showChat,
+  children,
   draft,
   setDraft,
 }: {
   auth: AuthControls;
   initialHistory: ChatSummary[] | null;
+  savedChat?: SavedChat;
+  navigationId?: string;
+  showChat: boolean;
+  children: ReactNode;
   draft: string;
   setDraft: (value: string) => void;
 }) {
@@ -91,16 +99,25 @@ export function ChatWorkspace({
     : initialHistory
       ? "ready"
       : "error";
-  const [active, setActive] = useState<{ key: number; savedChat?: SavedChat }>({
-    key: 0,
-  });
-  const [selectedId, setSelectedId] = useState<string>();
-  const activeTitle =
-    pending?.title ??
-    (selectedId ? summariesById.get(selectedId)?.title : undefined);
-  const [opening, setOpening] = useState(false);
-  const [chatBusy, setChatBusy] = useState(false);
-  const busy = opening || chatBusy;
+  const [draftId, setDraftId] = useState(() => crypto.randomUUID());
+  const [savedDraft, setSavedDraft] = useState<{ id: string; value: string }>();
+  const selectedId = navigationId ?? pending?.id;
+  const activeTitle = selectedId
+    ? history.find(({ id }) => id === selectedId)?.title
+    : undefined;
+  const opening = useRouterState({ select: (state) => state.isLoading });
+  const threadId = savedChat?.id ?? draftId;
+  const [busyThreadId, setBusyThreadId] = useState<string>();
+  const busy = busyThreadId === threadId || auth.isPending;
+  const onBusyChange = useCallback(
+    (chatBusy: boolean) => {
+      setBusyThreadId(chatBusy ? threadId : undefined);
+    },
+    [threadId],
+  );
+  useEffect(() => {
+    if (navigationId === draftId) setDraftId(crypto.randomUUID());
+  }, [navigationId, draftId]);
   const { isMobile, open } = useSidebar();
 
   const retryHistory = useCallback(async () => {
@@ -127,35 +144,23 @@ export function ChatWorkspace({
 
   const clearPendingChat = useCallback(() => setPendingChat(undefined), []);
 
-  const onSaved = useCallback((summary: ChatSummary) => {
-    setPendingChat(undefined);
-    setSelectedId(summary.id);
-    setSavedSummaries((current) => [
-      summary,
-      ...current.filter(({ id }) => id !== summary.id),
-    ]);
-  }, []);
-
-  async function openChat(id: string) {
-    if (busy || !auth.user) return false;
-    setOpening(true);
-    try {
-      const savedChat = await getChat({ data: { id, userId: auth.user.id } });
-      if (!savedChat) {
-        toast.error("This chat is no longer available.");
-        return false;
+  const onSaved = useCallback(
+    (summary: ChatSummary) => {
+      setPendingChat(undefined);
+      setSavedSummaries((current) => [
+        summary,
+        ...current.filter(({ id }) => id !== summary.id),
+      ]);
+      if (summary.id === draftId && !navigationId) {
+        void router.navigate({
+          to: "/c/$chatId",
+          params: { chatId: summary.id },
+          replace: true,
+        });
       }
-      setDraft("");
-      setActive(({ key }) => ({ key: key + 1, savedChat }));
-      setSelectedId(id);
-      return true;
-    } catch {
-      toast.error("Couldn’t open this chat. Try again.");
-      return false;
-    } finally {
-      setOpening(false);
-    }
-  }
+    },
+    [draftId, navigationId, router],
+  );
 
   return (
     <>
@@ -168,11 +173,10 @@ export function ChatWorkspace({
         busy={busy}
         onNewChat={() => {
           setDraft("");
-          setActive(({ key }) => ({ key: key + 1 }));
-          setSelectedId(undefined);
+          setSavedDraft(undefined);
+          setDraftId(crypto.randomUUID());
           setPendingChat(undefined);
         }}
-        onOpenChat={openChat}
       />
       <div className="grid min-w-0 flex-1 grid-rows-[4rem_minmax(0,1fr)]">
         <header className="flex items-center justify-between px-4 sm:px-6">
@@ -182,10 +186,12 @@ export function ChatWorkspace({
               <h1
                 className={cn(
                   "truncate text-sm font-medium",
-                  pending?.naming && "shimmer motion-reduce:shimmer-none",
+                  pending?.id === selectedId &&
+                    pending?.naming &&
+                    "shimmer motion-reduce:shimmer-none",
                 )}
                 title={activeTitle}
-                aria-busy={pending?.naming}
+                aria-busy={pending?.id === selectedId && pending?.naming}
               >
                 {activeTitle}
               </h1>
@@ -227,28 +233,42 @@ export function ChatWorkspace({
           </div>
         </header>
 
-        <Chat
-          key={active.key}
-          savedChat={active.savedChat}
-          onSaved={onSaved}
-          onPreview={(chat, naming) => {
-            if (!selectedId) setPendingChat({ ...chat, naming });
-          }}
-          onTitle={(title) => {
-            setPendingChat((chat) =>
-              chat
-                ? { ...chat, title: title ?? chat.title, naming: false }
-                : chat,
-            );
-          }}
-          onSaveFailed={clearPendingChat}
-          onBusyChange={setChatBusy}
-          opening={opening}
-          auth={auth}
-          draft={draft}
-          setDraft={setDraft}
-          widthClassName={chatWidth.className}
-        />
+        {showChat && (
+          <Chat
+            key={threadId}
+            threadId={threadId}
+            savedChat={savedChat}
+            onSaved={onSaved}
+            onPreview={(chat, naming) => {
+              setPendingChat({ ...chat, naming });
+            }}
+            onTitle={(title) => {
+              setPendingChat((chat) =>
+                chat
+                  ? { ...chat, title: title ?? chat.title, naming: false }
+                  : chat,
+              );
+            }}
+            onSaveFailed={clearPendingChat}
+            onBusyChange={onBusyChange}
+            opening={opening}
+            auth={auth}
+            draft={
+              savedChat
+                ? savedDraft?.id === savedChat.id
+                  ? savedDraft.value
+                  : ""
+                : draft
+            }
+            setDraft={
+              savedChat
+                ? (value) => setSavedDraft({ id: savedChat.id, value })
+                : setDraft
+            }
+            widthClassName={chatWidth.className}
+          />
+        )}
+        {children}
       </div>
     </>
   );
