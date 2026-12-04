@@ -36,11 +36,12 @@ const generativeUiInstructions = generativeUiLibrary.prompt({
   ],
   additionalRules: [
     "Wrap each OpenUI program in a triple-backtick fence labeled openui-lang. Start the first line inside the fence with root = Dashboard(...).",
-    "Use Chart line or area for time trends, scatter for relationships with numeric xValues, and stacked for nonnegative breakdowns. Match each series to the labels.",
+    'Chart arguments are positional: Chart(title, kind, unit, labels, series, xValues?). Always include kind as the second argument ("line", "area", "scatter", or "stacked"), followed by a unit string (use "" for unitless data). For example: Chart("Temperature outlook", "line", "°C", ["Morning", "Afternoon"], [{label: "Temperature", values: [13, 30]}]).',
+    "Use line or area for time trends, scatter for relationships with numeric xValues, and stacked for nonnegative breakdowns. Match each series to the labels.",
     "Bind each Slider directly to a declared numeric $variable. Reference that variable in Metric or Chart expressions to update values as the reader moves the slider.",
     "For DataTable, optionally give the exact name of a column with repeated values to add a dropdown filter. Use DecisionCards for trade-offs and Timeline for dated milestones.",
     "Use DashboardTabs for distinct views of the same subject. Keep all data in the program and use local expressions for interactions.",
-    "Each fence is a standalone program. Include all statements even when revising a previous dashboard.",
+    "Each fence is a standalone program. Before sending, check that each call has all required arguments in signature order, every reference has a definition, and every string, parenthesis, bracket, and brace is closed. Close the fence on its own line before resuming Markdown.",
     "Keep explanations and source citations in ordinary Markdown outside the fence. Label estimates and illustrative values.",
   ],
 });
