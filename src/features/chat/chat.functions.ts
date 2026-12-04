@@ -1,6 +1,11 @@
+import { directPageToolName, directPageUrls } from "./direct-page";
+import { createDirectPageTool } from "./direct-page.server";
 import { getChatSystemPrompts } from "#/features/chat/chat-prompt.server";
 import { readGenerativeUiSetting } from "#/features/settings/generative-ui/settings.server";
-import { getSearchConnection } from "#/features/settings/web-search/settings.server";
+import {
+  getSearchConnection,
+  readSearchSettings,
+} from "#/features/settings/web-search/settings.server";
 import { createWebSearchTool } from "#/features/chat/web-search-tool.server";
 import {
   attachmentBudget,
@@ -81,10 +86,25 @@ async function createChatResponse(
 
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
-  const [connection, generativeUiEnabled] = await Promise.all([
-    getSearchConnection(session.user.id),
+  const [searchSettings, generativeUiEnabled] = await Promise.all([
+    readSearchSettings(session.user.id),
     readGenerativeUiSetting(session.user.id),
   ]);
+  const connection = await getSearchConnection(session.user.id, searchSettings);
+  const latest = messages.at(-1);
+  const directUrls =
+    searchSettings?.allow_direct_opening === 1 && latest?.role === "user"
+      ? directPageUrls(
+          latest.parts
+            .flatMap((part) => (part.type === "text" ? [part.content] : []))
+            .join("\n"),
+        )
+      : [];
+  const tools = [
+    ...(directUrls.length ? [createDirectPageTool(directUrls, signal)] : []),
+    ...(connection ? [createWebSearchTool(connection, signal)] : []),
+  ];
+  let firstModelRequest = true;
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
     const content = parts.filter(
       (part) => part.type !== "tool-call" && part.type !== "tool-result",
@@ -100,23 +120,35 @@ async function createChatResponse(
   const stream = chat({
     adapter: mistralText(model.id, env.MISTRAL_API_KEY),
     messages: modelMessages,
-    ...(connection && {
-      tools: [createWebSearchTool(connection, signal)],
-      agentLoopStrategy: maxIterations(4),
+    ...(tools.length > 0 && {
+      tools,
+      agentLoopStrategy: maxIterations(directUrls.length ? 5 : 4),
     }),
     systemPrompts: getChatSystemPrompts(
       Boolean(connection),
       generativeUiEnabled,
+      directUrls.length > 0,
     ),
     threadId,
     runId,
     abortController,
     wrapFetch: (next) => (input, init) => {
       const body: object = JSON.parse(init?.body as string);
+      const openPagesFirst = firstModelRequest && directUrls.length > 0;
+      firstModelRequest = false;
       return next(input, {
         ...init,
         signal,
-        body: JSON.stringify({ ...body, reasoning_effort: effort }),
+        body: JSON.stringify({
+          ...body,
+          reasoning_effort: effort,
+          ...(openPagesFirst && {
+            tool_choice: {
+              type: "function",
+              function: { name: directPageToolName },
+            },
+          }),
+        }),
       });
     },
   });

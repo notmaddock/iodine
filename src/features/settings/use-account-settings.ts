@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 type Settings = Awaited<ReturnType<typeof getAccountSettings>>;
 type SettingsChange = Partial<
-  Pick<Settings["webSearch"], "enabled" | "provider">
+  Pick<Settings["webSearch"], "enabled" | "provider" | "allowDirectOpening">
 > & {
   keys?: Partial<Record<SearchProvider, string | null>>;
 };
@@ -59,8 +59,7 @@ export function useAccountSettings(userId: string, open: boolean) {
       const updated = await saveWebSearchSettings({
         data: {
           userId,
-          enabled: change.enabled ?? settings.webSearch.enabled,
-          provider: change.provider ?? settings.webSearch.provider,
+          ...change,
           keys: change.keys ?? {},
         },
       });

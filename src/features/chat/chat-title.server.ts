@@ -7,6 +7,8 @@ import type { CustomEvent, StreamChunk } from "@tanstack/ai";
 import { createMistralText } from "@tanstack/ai-mistral";
 import { env } from "cloudflare:workers";
 
+const titleTimeoutMs = 8000;
+
 type TitleCompletion = (prompt: string, signal: AbortSignal) => Promise<string>;
 
 function selectTitleCompletion(): TitleCompletion {
@@ -57,14 +59,24 @@ function selectTitleCompletion(): TitleCompletion {
 async function generateChatTitle(prompt: string, signal: AbortSignal) {
   const excerpt = Array.from(prompt.slice(0, 1600)).slice(0, 800).join("");
   const completion = selectTitleCompletion();
+  const deadline = AbortSignal.timeout(titleTimeoutMs);
+  const completionSignal = AbortSignal.any([signal, deadline]);
   const result = await completion(
     `Opening message: ${JSON.stringify(excerpt)}`,
-    AbortSignal.any([signal, AbortSignal.timeout(3000)]),
-  );
+    completionSignal,
+  ).catch((error: unknown) => {
+    completionSignal.throwIfAborted();
+    throw error;
+  });
   const parsed = generatedChatTitle.safeParse(
     result.trim().replace(/^["“](.*)["”]$/u, "$1"),
   );
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) {
+    throw new Error("The title did not pass validation.", {
+      cause: "invalid-title",
+    });
+  }
+  return parsed.data;
 }
 
 export async function* withChatTitle(
@@ -81,7 +93,12 @@ export async function* withChatTitle(
     } catch (error) {
       if (!titleSignal.aborted) {
         console.warn("Automatic chat naming failed", {
-          error: error instanceof Error ? error.name : "UnknownError",
+          reason:
+            error instanceof Error && error.cause === "invalid-title"
+              ? "invalid-title"
+              : error instanceof Error
+                ? error.name
+                : "UnknownError",
         });
       }
     }

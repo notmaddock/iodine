@@ -1,3 +1,4 @@
+import { directPageToolName, directPageTrace } from "./direct-page";
 import {
   searchOutput,
   searchToolName,
@@ -38,6 +39,21 @@ export const chatOwner = z.object({ userId: z.string().min(1) });
 export const manageChatInput = chatOwner.extend({ id: chatId });
 export const renameChatInput = manageChatInput.extend({ title: chatTitle });
 export const pinChatInput = manageChatInput.extend({ pinned: z.boolean() });
+const savedToolCall = z.object({
+  type: z.literal("tool-call"),
+  id: z.string().min(1),
+  arguments: z.string().max(4096).catch(""),
+  state: z.enum([
+    "awaiting-input",
+    "input-streaming",
+    "input-complete",
+    "approval-requested",
+    "approval-responded",
+    "complete",
+    "error",
+  ]),
+});
+
 export const transcript = z
   .array(
     z.object({
@@ -50,22 +66,16 @@ export const transcript = z
         z.discriminatedUnion("type", [
           z.object({ type: z.literal("text"), content: z.string() }),
           z.object({ type: z.literal("thinking"), content: z.string() }),
-          z.object({
-            type: z.literal("tool-call"),
-            name: z.literal(searchToolName),
-            id: z.string().min(1),
-            arguments: z.string().max(4096).catch(""),
-            state: z.enum([
-              "awaiting-input",
-              "input-streaming",
-              "input-complete",
-              "approval-requested",
-              "approval-responded",
-              "complete",
-              "error",
-            ]),
-            output: searchOutput.optional().catch(undefined),
-          }),
+          z.discriminatedUnion("name", [
+            savedToolCall.extend({
+              name: z.literal(searchToolName),
+              output: searchOutput.optional().catch(undefined),
+            }),
+            savedToolCall.extend({
+              name: z.literal(directPageToolName),
+              output: directPageTrace.optional().catch(undefined),
+            }),
+          ]),
           z.object({ type: z.literal("tool-result") }),
           imageAttachment,
           documentAttachment,

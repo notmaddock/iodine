@@ -51,8 +51,9 @@ export const saveWebSearchSettings = createServerFn({ method: "POST" })
   .validator(
     z.object({
       userId: z.string().min(1),
-      enabled: z.boolean(),
-      provider: searchProvider,
+      enabled: z.boolean().optional(),
+      provider: searchProvider.optional(),
+      allowDirectOpening: z.boolean().optional(),
       keys: z.object({ langsearch: key, tavily: key }),
     }),
   )
@@ -63,5 +64,6 @@ export const saveWebSearchSettings = createServerFn({ method: "POST" })
       data.enabled,
       data.provider,
       data.keys,
+      data.allowDirectOpening,
     );
   });

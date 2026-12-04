@@ -22,7 +22,8 @@ export function WebSearchSection({
   } = account;
   if (!open || !settings) return null;
 
-  const { connected, enabled, provider } = settings.webSearch;
+  const { allowDirectOpening, connected, enabled, provider } =
+    settings.webSearch;
   const items = searchProvider.options.map((value) => ({
     value,
     label: searchProviders[value],
@@ -57,6 +58,30 @@ export function WebSearchSection({
         disabled={saving}
         onChange={(value) => void save({ provider: value })}
       />
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <label htmlFor={id + "-direct"} className="font-medium">
+            Allow opening pages directly
+          </label>
+          <p id={id + "-direct-hint"} className="text-muted-foreground">
+            Iodine opens public URLs only when you send them directly in a chat
+            message. This works without a search provider. Full page content
+            carries a higher risk of prompt injection, where a page tries to
+            steer the model's reply or actions. Prefer links you trust and use
+            the page's Markdown version when available. Markdown can still
+            contain misleading instructions.
+          </p>
+        </div>
+        <Switch
+          id={id + "-direct"}
+          aria-describedby={id + "-direct-hint"}
+          checked={allowDirectOpening}
+          onCheckedChange={(checked) =>
+            void save({ allowDirectOpening: checked })
+          }
+          disabled={saving}
+        />
+      </div>
       <fieldset className="grid min-w-0 gap-4 rounded-xl border p-4">
         <legend className="px-1 font-medium">Provider credentials</legend>
         <p className="text-sm text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-foreground">
