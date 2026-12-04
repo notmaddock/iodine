@@ -1,3 +1,4 @@
+import { ChatSidebarActions } from "#/components/chat-sidebar-actions";
 import { AccountMenu } from "#/components/account-menu";
 import { IodineLogo } from "#/components/iodine-logo";
 import { SignInButton } from "#/components/sign-in-button";
@@ -25,6 +26,9 @@ export function ChatSidebar({
   historyStatus,
   selectedId,
   pendingId,
+  unsavedId,
+  onRename,
+  onDelete,
   busy,
   onNewChat,
 }: {
@@ -33,6 +37,9 @@ export function ChatSidebar({
   historyStatus: "loading" | "ready" | "error";
   selectedId?: string;
   pendingId?: string;
+  unsavedId?: string;
+  onRename: (id: string, title: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
   busy: boolean;
   onNewChat: () => void;
 }) {
@@ -100,43 +107,50 @@ export function ChatSidebar({
             <SidebarMenu>
               {history.map(({ id, title }) => (
                 <SidebarMenuItem key={id}>
-                  <SidebarMenuButton
-                    isActive={selectedId === id}
-                    aria-current={selectedId === id ? "true" : undefined}
+                  <ChatSidebarActions
                     title={title}
-                    aria-busy={pendingId === id || undefined}
-                    render={
-                      <Link
-                        to="/c/$chatId"
-                        params={{ chatId: id }}
-                        disabled={busy || pendingId === id}
-                        onClick={(event) => {
-                          if (
-                            busy ||
-                            pendingId === id ||
-                            event.button !== 0 ||
-                            event.defaultPrevented ||
-                            event.metaKey ||
-                            event.ctrlKey ||
-                            event.shiftKey ||
-                            event.altKey
-                          )
-                            return;
-                          setOpenMobile(false);
-                        }}
-                      />
-                    }
+                    disabled={busy || unsavedId === id}
+                    onRename={(name) => onRename(id, name)}
+                    onDelete={() => onDelete(id)}
                   >
-                    <span
-                      className={
-                        pendingId === id
-                          ? "shimmer motion-reduce:shimmer-none"
-                          : undefined
+                    <SidebarMenuButton
+                      isActive={selectedId === id}
+                      aria-current={selectedId === id ? "true" : undefined}
+                      title={title}
+                      aria-busy={pendingId === id || undefined}
+                      render={
+                        <Link
+                          to="/c/$chatId"
+                          params={{ chatId: id }}
+                          disabled={busy || pendingId === id}
+                          onClick={(event) => {
+                            if (
+                              busy ||
+                              pendingId === id ||
+                              event.button !== 0 ||
+                              event.defaultPrevented ||
+                              event.metaKey ||
+                              event.ctrlKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            setOpenMobile(false);
+                          }}
+                        />
                       }
                     >
-                      {title}
-                    </span>
-                  </SidebarMenuButton>
+                      <span
+                        className={
+                          pendingId === id
+                            ? "shimmer motion-reduce:shimmer-none"
+                            : undefined
+                        }
+                      >
+                        {title}
+                      </span>
+                    </SidebarMenuButton>
+                  </ChatSidebarActions>
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

@@ -3,7 +3,9 @@ import type { ChatSummary, SavedChat } from "#/lib/chat-history";
 import {
   chatId,
   chatOwner,
+  manageChatInput,
   openingPromptTitle,
+  renameChatInput,
   saveChatInput,
   transcript,
 } from "#/lib/chat-history";
@@ -110,3 +112,26 @@ export const saveChat = createServerFn({ method: "POST" })
       return { status: "saved", chat: saved } as const;
     },
   );
+
+export const renameChat = createServerFn({ method: "POST" })
+  .validator(renameChatInput)
+  .handler(async ({ data: { id, userId, title } }) => {
+    if (!(await isCurrentUser(userId))) return null;
+
+    return env.IODINE_DB.prepare(
+      "UPDATE chat SET title = ? WHERE user_id = ? AND id = ? RETURNING id, title, updated_at AS updatedAt",
+    )
+      .bind(title, userId, id)
+      .first<ChatSummary>();
+  });
+
+export const deleteChat = createServerFn({ method: "POST" })
+  .validator(manageChatInput)
+  .handler(async ({ data: { id, userId } }) => {
+    if (!(await isCurrentUser(userId))) return false;
+
+    await env.IODINE_DB.prepare("DELETE FROM chat WHERE user_id = ? AND id = ?")
+      .bind(userId, id)
+      .run();
+    return true;
+  });

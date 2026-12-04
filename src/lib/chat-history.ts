@@ -7,7 +7,7 @@ export interface ChatSummary {
 }
 
 export const chatTitleEvent = "iodine.chat-title";
-export const generatedChatTitle = z
+export const chatTitle = z
   .string()
   .trim()
   .refine(
@@ -17,12 +17,16 @@ export const generatedChatTitle = z
       !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(title),
   );
 
+export const generatedChatTitle = chatTitle;
+
 export function openingPromptTitle(prompt: string) {
   return Array.from(prompt.replace(/\s+/g, " ").trim()).slice(0, 80).join("");
 }
 
 export const chatId = z.uuid();
 export const chatOwner = z.object({ userId: z.string().min(1) });
+export const manageChatInput = chatOwner.extend({ id: chatId });
+export const renameChatInput = manageChatInput.extend({ title: chatTitle });
 export const transcript = z
   .array(
     z.object({

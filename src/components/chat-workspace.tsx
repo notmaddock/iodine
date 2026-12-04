@@ -1,3 +1,4 @@
+import { deleteChat, renameChat } from "#/lib/chat-history.functions";
 import { IodineLogo } from "#/components/iodine-logo";
 import { ChatSidebar } from "#/components/chat-sidebar";
 import { Chat } from "#/components/chat";
@@ -76,6 +77,7 @@ export function ChatWorkspace({
   const router = useRouter();
   const [retryingHistory, setRetryingHistory] = useState(false);
   const [savedSummaries, setSavedSummaries] = useState<ChatSummary[]>([]);
+  const [deletedIds, setDeletedIds] = useState(() => new Set<string>());
   const [pendingChat, setPendingChat] = useState<
     ChatSummary & { naming: boolean }
   >();
@@ -90,10 +92,9 @@ export function ChatWorkspace({
   }
   const pending =
     pendingChat && !summariesById.has(pendingChat.id) ? pendingChat : undefined;
-  const history = [
-    ...summariesById.values(),
-    ...(pending ? [pending] : []),
-  ].sort((a, b) => b.updatedAt - a.updatedAt);
+  const history = [...summariesById.values(), ...(pending ? [pending] : [])]
+    .filter(({ id }) => !deletedIds.has(id))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
   const historyStatus = retryingHistory
     ? "loading"
     : initialHistory
@@ -162,6 +163,36 @@ export function ChatWorkspace({
     [draftId, navigationId, router],
   );
 
+  async function renameSavedChat(id: string, title: string) {
+    if (!auth.user) throw new Error("Sign in to rename a chat.");
+    const summary = await renameChat({
+      data: { id, title, userId: auth.user.id },
+    });
+    if (!summary) throw new Error("Chat unavailable.");
+    setSavedSummaries((current) => [
+      summary,
+      ...current.filter((chat) => chat.id !== id),
+    ]);
+  }
+
+  async function deleteSavedChat(id: string) {
+    if (!auth.user) throw new Error("Sign in to delete a chat.");
+    if (!(await deleteChat({ data: { id, userId: auth.user.id } }))) {
+      throw new Error("Chat unavailable.");
+    }
+
+    setDeletedIds((current) => new Set(current).add(id));
+    setSavedSummaries((current) => current.filter((chat) => chat.id !== id));
+    if (navigationId === id) {
+      setSavedDraft(undefined);
+      await router.navigate({ to: "/", replace: true });
+    }
+    router.clearCache({
+      filter: (match) =>
+        match.routeId === "/_workspace/c/$chatId" && match.params.chatId === id,
+    });
+  }
+
   return (
     <>
       <ChatSidebar
@@ -170,6 +201,9 @@ export function ChatWorkspace({
         historyStatus={historyStatus}
         selectedId={pending?.id ?? selectedId}
         pendingId={pending?.naming ? pending.id : undefined}
+        unsavedId={pending?.id}
+        onRename={renameSavedChat}
+        onDelete={deleteSavedChat}
         busy={busy}
         onNewChat={() => {
           setDraft("");
