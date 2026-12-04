@@ -1,5 +1,8 @@
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
-import { attachmentDataUrl } from "#/features/chat/chat-attachments";
+import {
+  attachmentDataUrl,
+  supportsAttachment,
+} from "#/features/chat/chat-attachments";
 import type { ChatAttachment } from "#/features/chat/chat-attachments";
 import { ChatComposer } from "#/features/chat/composer/chat-composer";
 import { ChatTranscript } from "#/features/chat/transcript/chat-transcript";
@@ -19,6 +22,10 @@ import type { ChatThroughput } from "#/features/chat/chat-throughput";
 import type { AuthControls } from "#/features/auth/use-auth";
 import { useSaveChat } from "#/features/chat/use-save-chat";
 import { cn } from "#/lib/utils";
+import { chatModels } from "#/features/chat/chat-models";
+import type { ChatModel } from "#/features/chat/chat-models";
+import { turnNavigation } from "#/features/chat/chat-turn-versions";
+import type { TurnVersions } from "#/features/chat/chat-turn-versions";
 import { useChat } from "@tanstack/ai-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -51,56 +58,78 @@ export function Chat({
   opening: boolean;
 }) {
   const [title, setTitle] = useState<string>();
+  const [model, setModel] = useState<ChatModel>(chatModels[0]);
+  const [effortIndex, setEffortIndex] = useState(0);
+  const effort = model.efforts[effortIndex];
+  const [versions, setVersions] = useState<TurnVersions | undefined>(
+    savedChat?.versions,
+  );
+  const [revising, setRevising] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const revisionRun = useRef<{
+    model: string;
+    effort: string;
+    finished: boolean;
+    interrupted: boolean;
+  }>(null);
   const measurement = useRef<ReturnType<typeof measureChatThroughput>>(null);
   const [throughputByMessage, setThroughputByMessage] = useState<
     Partial<Record<string, ChatThroughput>>
   >({});
   function showReplyError() {
-    onSaveFailed();
+    if (revisionRun.current) revisionRun.current.interrupted = true;
+    else onSaveFailed();
     toast.error("Couldn’t generate a reply. Try again.", {
       id: `chat-reply-${threadId}`,
     });
   }
 
-  const { messages, sendMessage, stop, isLoading, error } = useChat({
-    fetcher: (input, { signal }) =>
-      streamChat({
-        data: {
-          messages: input.messages,
-          threadId: input.threadId,
-          runId: input.runId,
-          options: input.data,
-        },
-        signal,
-      }),
-    threadId,
-    initialMessages: savedChat?.messages,
-    queue: "drop",
-    onChunk: (chunk) => measurement.current?.record(chunk, performance.now()),
-    onError: showReplyError,
-    onCustomEvent: (name, value) => {
-      if (name !== chatTitleEvent) return;
-      const result = generatedChatTitle.safeParse(value);
-      if (result.success) {
-        setTitle(result.data);
-        onTitle(result.data);
-      } else {
-        onTitle();
-        toast.error(
-          "Couldn’t generate a chat title. Using the opening prompt.",
-        );
-      }
-    },
-    onFinish: (message) => {
-      if (!measurement.current) return;
-      const throughput = measurement.current.finish(performance.now());
-      measurement.current = null;
-      setThroughputByMessage((previous) => ({
-        ...previous,
-        [message.id]: throughput,
-      }));
-    },
-  });
+  const { messages, sendMessage, stop, isLoading, error, reload, setMessages } =
+    useChat({
+      fetcher: (input, { signal }) =>
+        streamChat({
+          data: {
+            messages: input.messages,
+            threadId: input.threadId,
+            runId: input.runId,
+            options: revisionRun.current
+              ? {
+                  model: revisionRun.current.model,
+                  effort: revisionRun.current.effort,
+                }
+              : input.data,
+          },
+          signal,
+        }),
+      threadId,
+      initialMessages: savedChat?.messages,
+      queue: "drop",
+      onChunk: (chunk) => measurement.current?.record(chunk, performance.now()),
+      onError: showReplyError,
+      onCustomEvent: (name, value) => {
+        if (name !== chatTitleEvent) return;
+        const result = generatedChatTitle.safeParse(value);
+        if (result.success) {
+          setTitle(result.data);
+          onTitle(result.data);
+        } else {
+          onTitle();
+          toast.error(
+            "Couldn’t generate a chat title. Using the opening prompt.",
+          );
+        }
+      },
+      onFinish: (message) => {
+        if (revisionRun.current) revisionRun.current.finished = true;
+        if (!measurement.current) return;
+        const throughput = measurement.current.finish(performance.now());
+        measurement.current = null;
+        setThroughputByMessage((previous) => ({
+          ...previous,
+          [message.id]: throughput,
+        }));
+      },
+    });
 
   const { saving, saveFailed } = useSaveChat({
     threadId,
@@ -108,19 +137,102 @@ export function Chat({
     initialRevision: savedChat?.revision ?? null,
     title,
     messages,
-    isLoading: isLoading || Boolean(error),
+    versions,
+    isLoading: isLoading || revising || (Boolean(error) && !restored),
     onSaved,
     onSaveFailed,
   });
 
   useEffect(() => {
-    onBusyChange(isLoading || saving);
-  }, [isLoading, saving, onBusyChange]);
+    onBusyChange(isLoading || revising || saving);
+  }, [isLoading, revising, saving, onBusyChange]);
 
   const [signInAttachments, setSignInAttachments] =
     useState<ChatAttachment[]>();
   const [turnStartedAt, setTurnStartedAt] = useState<number>();
   const isEmpty = messages.length === 0;
+  const actionsDisabled =
+    isLoading ||
+    revising ||
+    saving ||
+    saveFailed ||
+    opening ||
+    auth.isPending ||
+    !auth.isSignedIn;
+  let userIndex = messages.length - 1;
+  while (userIndex >= 0 && messages[userIndex].role !== "user") userIndex--;
+  const prompt = userIndex >= 0 ? messages[userIndex] : undefined;
+  const reply = messages.at(-1);
+  const currentTurn = messages.slice(userIndex);
+  const activeIndex = versions?.index ?? 0;
+  const turns = [...(versions?.alternatives ?? [])];
+  turns.splice(activeIndex, 0, currentTurn);
+
+  const navigation = turnNavigation(turns, activeIndex, (index) => {
+    if (actionsDisabled || index === undefined || index === activeIndex) return;
+    const turn = turns.at(index);
+    if (!turn) return;
+    setVersions({ index, alternatives: turns.filter((_, i) => i !== index) });
+    setTurnStartedAt(undefined);
+    setMessages([...messages.slice(0, userIndex), ...turn]);
+  });
+
+  async function revisePrompt(text?: string) {
+    if (actionsDisabled || revisionRun.current || !prompt) return;
+    if (
+      messages.some(({ parts }) =>
+        parts.some(
+          (part) =>
+            (part.type === "image" || part.type === "document") &&
+            !supportsAttachment(model, part.type),
+        ),
+      )
+    ) {
+      toast.error("Choose a model that supports the attachments in this chat.");
+      return;
+    }
+
+    const run = {
+      model: model.id,
+      effort,
+      finished: false,
+      interrupted: false,
+    };
+    revisionRun.current = run;
+    setRevising(true);
+    setRestored(false);
+    setTurnStartedAt(Date.now());
+    measurement.current = measureChatThroughput(performance.now());
+    if (text !== undefined) {
+      setMessages([
+        ...messages.slice(0, userIndex),
+        {
+          ...prompt,
+          id: crypto.randomUUID(),
+          parts: [
+            ...prompt.parts.filter(({ type }) => type !== "text"),
+            { type: "text", content: text },
+          ],
+        },
+      ]);
+    }
+    try {
+      await reload();
+    } catch {
+      showReplyError();
+    } finally {
+      if (run.finished && !run.interrupted) {
+        setVersions({ index: turns.length, alternatives: turns });
+      } else {
+        setMessages(messages);
+        setRestored(true);
+        setTurnStartedAt(undefined);
+      }
+      measurement.current = null;
+      revisionRun.current = null;
+      setRevising(false);
+    }
+  }
   if (signInAttachments && !auth.isSignedIn) {
     return (
       <main className="min-h-0 overflow-y-auto">
@@ -182,6 +294,14 @@ export function Chat({
           turnStartedAt={turnStartedAt}
           throughputByMessage={throughputByMessage}
           widthClassName={widthClassName}
+          promptId={revising ? undefined : prompt?.id}
+          replyId={
+            !revising && reply?.role === "assistant" ? reply.id : undefined
+          }
+          navigation={navigation}
+          actionsDisabled={actionsDisabled}
+          onEdit={(text) => void revisePrompt(text)}
+          onRegenerate={() => void revisePrompt()}
         />
       )}
 
@@ -191,7 +311,11 @@ export function Chat({
         isEmpty={isEmpty}
         autoFocus={!savedChat}
         isLoading={isLoading}
-        disabled={saving || saveFailed || opening || auth.isPending}
+        disabled={revising || saving || saveFailed || opening || auth.isPending}
+        model={model}
+        effortIndex={effortIndex}
+        onModelChange={setModel}
+        onEffortChange={setEffortIndex}
         historyAttachments={messages.flatMap(({ parts }) =>
           parts.flatMap((part) =>
             (part.type === "image" || part.type === "document") &&
@@ -200,7 +324,7 @@ export function Chat({
               : [],
           ),
         )}
-        onSend={(prompt, model, effort, attachments) => {
+        onSend={(text, attachments) => {
           if (!auth.isSignedIn) {
             setSignInAttachments(attachments);
             return;
@@ -221,7 +345,7 @@ export function Chat({
                   title ??
                   openingPromptTitle(
                     firstPrompt ||
-                      prompt ||
+                      text ||
                       attachments[0]?.metadata.name ||
                       "Attachment",
                   ),
@@ -231,24 +355,25 @@ export function Chat({
               requestTitle,
             );
           }
+          setVersions(undefined);
+          setRestored(false);
           setTurnStartedAt(Date.now());
           measurement.current = measureChatThroughput(performance.now());
           const content = attachments.length
             ? {
                 content: [
                   ...attachments,
-                  ...(prompt
-                    ? [{ type: "text" as const, content: prompt }]
-                    : []),
+                  ...(text ? [{ type: "text" as const, content: text }] : []),
                 ],
               }
-            : prompt;
+            : text;
           void sendMessage(content, {
-            body: { model, effort, requestTitle },
+            body: { model: model.id, effort, requestTitle },
           }).catch(showReplyError);
           setDraft("");
         }}
         stop={() => {
+          if (revisionRun.current) revisionRun.current.interrupted = true;
           onTitle();
           stop();
         }}

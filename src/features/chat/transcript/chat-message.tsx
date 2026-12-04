@@ -3,6 +3,10 @@ import { DirectPageTrace } from "./direct-page-trace";
 import { WebSearchTrace } from "#/features/chat/transcript/web-search-trace";
 import { searchToolName } from "#/features/settings/web-search/contracts";
 import { attachmentLabel } from "#/features/chat/chat-attachments";
+import { Button } from "#/components/ui/button";
+import { Textarea } from "#/components/ui/textarea";
+import type { VersionNavigation } from "#/features/chat/chat-turn-versions";
+import { useState } from "react";
 import { z } from "zod";
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import { MarkdownCode } from "#/features/chat/transcript/markdown-code";
@@ -11,7 +15,6 @@ import { Reasoning } from "#/features/chat/transcript/reasoning";
 import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
-import { MessageScrollerItem } from "#/components/ui/message-scroller";
 import type { ChatThroughput } from "#/features/chat/chat-throughput";
 import { useResolvedTheme } from "#/lib/theme";
 import { createMathPlugin } from "@streamdown/math";
@@ -115,21 +118,29 @@ export function ChatMessage({
   streaming,
   startedAt,
   throughput,
+  navigation,
+  actionsDisabled,
+  onEdit,
+  onRegenerate,
 }: {
   message: UIMessage;
   streaming: boolean;
   startedAt?: number;
   throughput?: ChatThroughput;
+  navigation?: VersionNavigation;
+  actionsDisabled: boolean;
+  onEdit?: (text: string) => void;
+  onRegenerate?: () => void;
 }) {
   const theme = useResolvedTheme();
   const user = message.role === "user";
   const attachments = savedAttachments.safeParse(message.metadata?.attachments);
 
-  const reply = user
-    ? ""
-    : message.parts
-        .flatMap((part) => (part.type === "text" ? [part.content] : []))
-        .join("\n\n");
+  const [edit, setEdit] = useState<string>();
+  const editing = edit !== undefined && Boolean(onEdit);
+  const text = message.parts
+    .flatMap((part) => (part.type === "text" ? [part.content] : []))
+    .join("\n\n");
   const hasVisiblePart = message.parts.some(
     (part) =>
       (part.type === "tool-call" &&
@@ -140,105 +151,150 @@ export function ChatMessage({
   const thinking =
     streaming && !message.parts.some((part) => part.type === "text");
   return (
-    <MessageScrollerItem messageId={message.id} scrollAnchor={user}>
-      <Message align={user ? "end" : "start"} className="text-base">
-        <MessageContent className="gap-3">
-          {!user && streaming && !hasVisiblePart && <ThinkingIndicator />}
-          {user &&
-            attachments.data?.map(({ name, type }, index) => (
-              <ChatAttachmentCard
-                key={`saved-${index}`}
-                name={name}
-                savedType={type}
-              />
-            ))}
-          {message.parts.map((part, index) => {
-            if (part.type === "tool-call" && part.name === searchToolName) {
-              return (
-                <WebSearchTrace
-                  key={part.id}
-                  part={part}
-                  streaming={streaming}
-                />
-              );
-            }
-            if (part.type === "tool-call" && part.name === directPageToolName) {
-              return (
-                <DirectPageTrace
-                  key={part.id}
-                  part={part}
-                  streaming={streaming}
-                />
-              );
-            }
-            if (part.type === "thinking" && part.content) {
-              return (
-                <Reasoning
-                  key={index}
-                  text={part.content}
-                  running={thinking}
-                  startedAt={startedAt}
-                />
-              );
-            }
-            if (
-              user &&
-              (part.type === "image" || part.type === "document") &&
-              part.source.type === "data"
-            ) {
-              const name =
-                part.metadata &&
-                typeof part.metadata === "object" &&
-                "name" in part.metadata &&
-                typeof part.metadata.name === "string"
-                  ? part.metadata.name
-                  : part.type === "image"
-                    ? "Attached image"
-                    : "Attached PDF";
-              return (
-                <ChatAttachmentCard
-                  key={index}
-                  name={name}
-                  image={
-                    part.type === "image"
-                      ? `data:${part.source.mimeType};base64,${part.source.value}`
-                      : undefined
-                  }
-                />
-              );
-            }
-            if (part.type !== "text") return null;
-            return user ? (
-              <Bubble key={index} align="end" variant="secondary">
-                <BubbleContent className="px-4 py-2.5 text-base whitespace-pre-wrap">
-                  {part.content}
-                </BubbleContent>
-              </Bubble>
-            ) : (
-              <Streamdown
-                key={index}
-                isAnimating={streaming}
-                components={markdownComponents}
-                plugins={
-                  theme === "dark" ? darkMarkdownPlugins : markdownPlugins
-                }
-                mermaid={theme === "dark" ? darkMermaid : lightMermaid}
-                parseMarkdownIntoBlocksFn={parseChatMarkdown}
-                codeBlockMaxHeight={0}
-                tableMaxHeight={0}
-                lineNumbers={false}
-                animated
-                className="chat-markdown min-w-0 leading-relaxed break-words"
-              >
-                {part.content}
-              </Streamdown>
+    <Message align={user ? "end" : "start"} className="text-base">
+      <MessageContent className="gap-3">
+        {!user && streaming && !hasVisiblePart && <ThinkingIndicator />}
+        {user &&
+          attachments.data?.map(({ name, type }, index) => (
+            <ChatAttachmentCard
+              key={`saved-${index}`}
+              name={name}
+              savedType={type}
+            />
+          ))}
+        {message.parts.map((part, index) => {
+          if (part.type === "tool-call" && part.name === searchToolName) {
+            return (
+              <WebSearchTrace key={part.id} part={part} streaming={streaming} />
             );
-          })}
-          {!user && !streaming && (reply || throughput) && (
-            <MessageActions text={reply} throughput={throughput} />
-          )}
-        </MessageContent>
-      </Message>
-    </MessageScrollerItem>
+          }
+          if (part.type === "tool-call" && part.name === directPageToolName) {
+            return (
+              <DirectPageTrace
+                key={part.id}
+                part={part}
+                streaming={streaming}
+              />
+            );
+          }
+          if (part.type === "thinking" && part.content) {
+            return (
+              <Reasoning
+                key={index}
+                text={part.content}
+                running={thinking}
+                startedAt={startedAt}
+              />
+            );
+          }
+          if (
+            user &&
+            (part.type === "image" || part.type === "document") &&
+            part.source.type === "data"
+          ) {
+            const name =
+              part.metadata &&
+              typeof part.metadata === "object" &&
+              "name" in part.metadata &&
+              typeof part.metadata.name === "string"
+                ? part.metadata.name
+                : part.type === "image"
+                  ? "Attached image"
+                  : "Attached PDF";
+            return (
+              <ChatAttachmentCard
+                key={index}
+                name={name}
+                image={
+                  part.type === "image"
+                    ? `data:${part.source.mimeType};base64,${part.source.value}`
+                    : undefined
+                }
+              />
+            );
+          }
+          if (part.type !== "text" || editing) return null;
+          return user ? (
+            <Bubble key={index} align="end" variant="secondary">
+              <BubbleContent className="px-4 py-2.5 text-base whitespace-pre-wrap">
+                {part.content}
+              </BubbleContent>
+            </Bubble>
+          ) : (
+            <Streamdown
+              key={index}
+              isAnimating={streaming}
+              components={markdownComponents}
+              plugins={theme === "dark" ? darkMarkdownPlugins : markdownPlugins}
+              mermaid={theme === "dark" ? darkMermaid : lightMermaid}
+              parseMarkdownIntoBlocksFn={parseChatMarkdown}
+              codeBlockMaxHeight={0}
+              tableMaxHeight={0}
+              lineNumbers={false}
+              animated
+              className="chat-markdown min-w-0 leading-relaxed break-words"
+            >
+              {part.content}
+            </Streamdown>
+          );
+        })}
+        {editing ? (
+          <form
+            className="grid w-full min-w-0 gap-2 sm:min-w-96"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = edit.trim();
+              if (actionsDisabled || !value || value === text || !onEdit)
+                return;
+              onEdit(value);
+              setEdit(undefined);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setEdit(undefined);
+            }}
+          >
+            <Textarea
+              aria-label="Edit message"
+              autoFocus
+              rows={3}
+              value={edit}
+              onChange={(event) => setEdit(event.target.value)}
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setEdit(undefined)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={
+                  actionsDisabled || !edit.trim() || edit.trim() === text
+                }
+              >
+                Send edit
+              </Button>
+            </div>
+          </form>
+        ) : (
+          !streaming &&
+          (text || throughput || onRegenerate || navigation) && (
+            <MessageActions
+              text={text}
+              user={user}
+              throughput={throughput}
+              navigation={navigation}
+              disabled={actionsDisabled}
+              onEdit={onEdit ? () => setEdit(text) : undefined}
+              onRegenerate={onRegenerate}
+            />
+          )
+        )}
+      </MessageContent>
+    </Message>
   );
 }

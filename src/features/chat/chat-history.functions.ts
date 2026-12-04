@@ -8,6 +8,7 @@ import {
   pinChatInput,
   renameChatInput,
   saveChatInput,
+  savedChatContent,
   savedTranscript,
 } from "#/features/chat/chat-history";
 import { createServerFn } from "@tanstack/react-start";
@@ -47,9 +48,13 @@ export const getChat = createServerFn({ method: "GET" })
       .first<{ id: string; messages: string; revision: string }>();
     if (!row) return { status: "missing" } as const;
 
+    const content: unknown = JSON.parse(row.messages);
     const chat: SavedChat = {
-      ...row,
-      messages: savedTranscript.parse(JSON.parse(row.messages)),
+      id: row.id,
+      revision: row.revision,
+      ...(Array.isArray(content)
+        ? { messages: savedTranscript.parse(content) }
+        : savedChatContent.parse(content)),
     };
     return { status: "found", chat } as const;
   });
@@ -58,7 +63,15 @@ export const saveChat = createServerFn({ method: "POST" })
   .validator(saveChatInput)
   .handler(
     async ({
-      data: { id, userId, revision, previousRevision, messages, title },
+      data: {
+        id,
+        userId,
+        revision,
+        previousRevision,
+        messages,
+        versions,
+        title,
+      },
     }) => {
       if (!(await isCurrentUser(userId)))
         return { status: "unauthorized" } as const;
@@ -75,7 +88,9 @@ export const saveChat = createServerFn({ method: "POST" })
           : "");
       if (!fallbackTitle) return { status: "invalid" } as const;
 
-      const serialized = JSON.stringify(messages);
+      const serialized = JSON.stringify(
+        versions ? { messages, versions } : messages,
+      );
       if (new TextEncoder().encode(serialized).byteLength > 1_900_000) {
         return { status: "too-large" } as const;
       }

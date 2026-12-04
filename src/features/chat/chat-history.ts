@@ -109,16 +109,29 @@ export const savedTranscript = transcript.transform((messages) =>
   }),
 );
 
+export const savedTurnVersions = z
+  .object({
+    index: z.number().int().nonnegative(),
+    alternatives: z.array(savedTranscript),
+  })
+  .refine(({ index, alternatives }) => index <= alternatives.length);
+
+export const savedChatContent = z.object({
+  messages: savedTranscript,
+  versions: savedTurnVersions.optional(),
+});
+
 export const saveChatInput = chatOwner.extend({
   id: chatId,
   revision: chatId,
   previousRevision: chatId.nullable(),
   title: generatedChatTitle.optional(),
-  messages: savedTranscript,
+  ...savedChatContent.shape,
 });
 
 export interface SavedChat {
   id: string;
   messages: z.output<typeof savedTranscript>;
   revision: string;
+  versions?: z.output<typeof savedTurnVersions>;
 }

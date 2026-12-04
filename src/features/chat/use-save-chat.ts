@@ -1,5 +1,6 @@
 import { saveChat } from "#/features/chat/chat-history.functions";
-import { savedTranscript as transcriptSchema } from "#/features/chat/chat-history";
+import { savedChatContent } from "#/features/chat/chat-history";
+import type { TurnVersions } from "#/features/chat/chat-turn-versions";
 import type { ChatSummary } from "#/features/chat/chat-history";
 import type { UIMessage } from "@tanstack/ai";
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ export function useSaveChat({
   initialRevision,
   title,
   messages,
+  versions,
   isLoading,
   onSaved,
   onSaveFailed,
@@ -20,13 +22,14 @@ export function useSaveChat({
   initialRevision: string | null;
   title?: string;
   messages: readonly UIMessage[];
+  versions?: TurnVersions;
   isLoading: boolean;
   onSaved: (chat: ChatSummary) => void;
   onSaveFailed: () => void;
 }) {
   const previousRevision = useRef(initialRevision);
   const [initialTranscript] = useState(() =>
-    JSON.stringify(transcriptSchema.safeParse(messages).data),
+    JSON.stringify(savedChatContent.safeParse({ messages, versions }).data),
   );
   const savedTranscript = useRef(initialTranscript);
   const pendingSave = useRef<{ transcript: string; revision: string }>(null);
@@ -37,7 +40,7 @@ export function useSaveChat({
   useEffect(() => {
     if (!userId || isLoading || messages.length === 0) return;
     const owner = userId;
-    const parsed = transcriptSchema.safeParse(messages);
+    const parsed = savedChatContent.safeParse({ messages, versions });
     const transcript = parsed.success ? JSON.stringify(parsed.data) : "";
     if (transcript === savedTranscript.current) return;
 
@@ -58,7 +61,7 @@ export function useSaveChat({
           data: {
             id: threadId,
             userId: owner,
-            messages: parsed.data,
+            ...parsed.data,
             revision,
             previousRevision: previousRevision.current,
             title,
@@ -122,6 +125,7 @@ export function useSaveChat({
     threadId,
     title,
     userId,
+    versions,
   ]);
 
   useEffect(

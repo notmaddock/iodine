@@ -14,11 +14,10 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "#/components/ui/input-group";
-import { chatModels } from "#/features/chat/chat-models";
 import type { ChatModel } from "#/features/chat/chat-models";
 import { cn } from "#/lib/utils";
 import { ArrowUp, Paperclip, Plus, Square } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useChatAttachments } from "#/features/chat/composer/use-chat-attachments";
 import type { HistoryAttachment } from "#/features/chat/composer/use-chat-attachments";
 
@@ -30,6 +29,10 @@ export function ChatComposer({
   isLoading,
   disabled,
   historyAttachments,
+  model,
+  effortIndex,
+  onModelChange,
+  onEffortChange,
   onSend,
   stop,
 }: {
@@ -40,16 +43,13 @@ export function ChatComposer({
   isLoading: boolean;
   disabled: boolean;
   historyAttachments: HistoryAttachment[];
-  onSend: (
-    prompt: string,
-    model: ChatModel["id"],
-    effort: ChatModel["efforts"][number],
-    attachments: ChatAttachment[],
-  ) => void;
+  model: ChatModel;
+  effortIndex: number;
+  onModelChange: (model: ChatModel) => void;
+  onEffortChange: (index: number) => void;
+  onSend: (prompt: string, attachments: ChatAttachment[]) => void;
   stop: () => void;
 }) {
-  const [model, setModel] = useState<ChatModel>(chatModels[0]);
-  const [effortIndex, setEffortIndex] = useState(0);
   const effort = model.efforts[effortIndex];
   const prompt = draft.trim();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -75,7 +75,7 @@ export function ChatComposer({
       onSubmit={(event) => {
         event.preventDefault();
         if (isLoading || !canSend || isReading()) return;
-        onSend(prompt, model.id, effort, attachments);
+        onSend(prompt, attachments);
         clearAttachments();
       }}
     >
@@ -172,11 +172,11 @@ export function ChatComposer({
             effortIndex={effortIndex}
             onModelChange={(next) => {
               if (!canUseModel(next)) return;
-              setModel(next);
+              onModelChange(next);
               const matchingIndex = next.efforts.indexOf(effort as never);
-              setEffortIndex(matchingIndex >= 0 ? matchingIndex : 0);
+              onEffortChange(matchingIndex >= 0 ? matchingIndex : 0);
             }}
-            onEffortChange={setEffortIndex}
+            onEffortChange={onEffortChange}
           />
           {isLoading ? (
             <InputGroupButton
