@@ -1,3 +1,4 @@
+import { mcpCallDetails } from "../settings/mcp/contracts";
 import { directPageToolName, directPageTrace } from "./direct-page";
 import {
   searchOutput,
@@ -60,13 +61,26 @@ export const transcript = z
       id: z.string().min(1),
       role: z.enum(["user", "assistant"]),
       metadata: z
-        .object({ attachments: z.array(attachmentLabel).optional() })
+        .object({
+          attachments: z.array(attachmentLabel).optional(),
+          thoughtDurations: z.array(z.number().nonnegative()).optional(),
+          workDurationMs: z.number().nonnegative().optional(),
+        })
         .optional(),
       parts: z.array(
-        z.discriminatedUnion("type", [
+        z.union([
           z.object({ type: z.literal("text"), content: z.string() }),
           z.object({ type: z.literal("thinking"), content: z.string() }),
-          z.discriminatedUnion("name", [
+          z.union([
+            savedToolCall.extend({
+              arguments: z
+                .string()
+                .transform((value) =>
+                  value.length > 50000 ? value.slice(0, 50000) + "…" : value,
+                ),
+              resultMetadata: mcpCallDetails.optional().catch(undefined),
+              name: z.string().regex(/^mcp_[a-f0-9]{12}_\d+_[A-Za-z0-9_-]*$/),
+            }),
             savedToolCall.extend({
               name: z.literal(searchToolName),
               output: searchOutput.optional().catch(undefined),
@@ -104,7 +118,11 @@ export const savedTranscript = transcript.transform((messages) =>
           part.type === "thinking" ||
           part.type === "tool-call",
       ),
-      ...(attachments.length ? { metadata: { attachments } } : {}),
+      ...(attachments.length || metadata?.workDurationMs !== undefined
+        ? {
+            metadata: { ...metadata, attachments },
+          }
+        : {}),
     };
   }),
 );

@@ -1,8 +1,9 @@
 import { CodeBlock } from "#/features/chat/transcript/code-block";
 import { createParser, Renderer } from "@openuidev/react-lang";
 import type { ParseResult } from "@openuidev/react-lang";
-import { generativeUiLibrary } from "./library";
+import { getGenerativeUiLibrary } from "./library";
 
+const generativeUiLibrary = getGenerativeUiLibrary();
 const schema = generativeUiLibrary.toJSONSchema();
 const chartWithMissingKind =
   /^([ \t]*([A-Za-z_]\w*)[ \t]*=[ \t]*Chart\([ \t]*"(?:[^"\\\r\n]|\\.)*",[ \t]*)"(?:[^"\\\r\n]|\\.)*"[ \t]*,[ \t]*\[/gm;

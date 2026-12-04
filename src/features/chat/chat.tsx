@@ -134,6 +134,7 @@ export function Chat({
   const { saving, saveFailed } = useSaveChat({
     threadId,
     userId: auth.user?.id,
+    throughputByMessage,
     initialRevision: savedChat?.revision ?? null,
     title,
     messages,

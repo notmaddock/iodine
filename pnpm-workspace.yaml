@@ -2,6 +2,7 @@ allowBuilds:
   esbuild: true
   lightningcss: true
   "@google/genai": true
+  "@openuidev/lang-core": false
   protobufjs: true
   workerd: true
 minimumReleaseAgeExclude:

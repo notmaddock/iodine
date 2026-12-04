@@ -1,3 +1,4 @@
+import { chatMcpSources } from "#/features/settings/mcp/chat-tools.server";
 import { directPageToolName, directPageUrls } from "./direct-page";
 import { createDirectPageTool } from "./direct-page.server";
 import { getChatSystemPrompts } from "#/features/chat/chat-prompt.server";
@@ -20,7 +21,6 @@ import {
   chat,
   createModel,
   extendAdapter,
-  maxIterations,
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 import { createMistralText } from "@tanstack/ai-mistral";
@@ -100,10 +100,12 @@ async function createChatResponse(
             .join("\n"),
         )
       : [];
+  const mcp = await chatMcpSources(session.user.id, signal);
   const tools = [
     ...(directUrls.length ? [createDirectPageTool(directUrls, signal)] : []),
     ...(connection ? [createWebSearchTool(connection, signal)] : []),
   ];
+  let toolRounds = directUrls.length ? 5 : 4;
   let firstModelRequest = true;
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
     const content = parts.filter(
@@ -120,15 +122,44 @@ async function createChatResponse(
   const stream = chat({
     adapter: mistralText(model.id, env.MISTRAL_API_KEY),
     messages: modelMessages,
-    ...(tools.length > 0 && {
-      tools,
-      agentLoopStrategy: maxIterations(directUrls.length ? 5 : 4),
-    }),
-    systemPrompts: getChatSystemPrompts(
-      Boolean(connection),
-      generativeUiEnabled,
-      directUrls.length > 0,
-    ),
+    tools,
+    mcp: {
+      clients: mcp,
+      onDiscoveryError() {
+        /* Other servers and ordinary chat remain available. */
+      },
+    },
+    agentLoopStrategy: ({ iterationCount }) => iterationCount <= toolRounds,
+    middleware: [
+      {
+        name: "tool-rounds",
+        onConfig(ctx, config) {
+          if (ctx.phase === "init") {
+            const hasMcp = config.tools.some((tool) =>
+              tool.name.startsWith("mcp_"),
+            );
+            if (hasMcp) toolRounds = 12;
+            return {
+              systemPrompts: getChatSystemPrompts(
+                Boolean(connection),
+                generativeUiEnabled,
+                directUrls.length > 0,
+                hasMcp,
+              ),
+            };
+          }
+          if (ctx.phase !== "beforeModel" || ctx.iteration !== toolRounds)
+            return;
+          return {
+            tools: [],
+            systemPrompts: [
+              ...config.systemPrompts,
+              "Write your final answer now using the tool results already collected. Report verified findings and identify any requested data you could not retrieve.",
+            ],
+          };
+        },
+      },
+    ],
     threadId,
     runId,
     abortController,

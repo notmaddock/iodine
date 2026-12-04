@@ -8,3 +8,8 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
 MISTRAL_API_KEY=
+
+# GitHub MCP OAuth app callback: <BETTER_AUTH_URL>/api/mcp/callback
+# These are just for using OAuth otherwise users can use bearer tokens
+MCP_GITHUB_CLIENT_ID=
+MCP_GITHUB_CLIENT_SECRET=

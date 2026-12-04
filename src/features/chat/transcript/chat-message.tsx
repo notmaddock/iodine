@@ -1,7 +1,5 @@
-import { directPageToolName } from "../direct-page";
-import { DirectPageTrace } from "./direct-page-trace";
-import { WebSearchTrace } from "#/features/chat/transcript/web-search-trace";
-import { searchToolName } from "#/features/settings/web-search/contracts";
+import type { ServerConfig } from "#/features/settings/mcp/contracts";
+import { WorkTrace, isWorkStep } from "./work-trace";
 import { attachmentLabel } from "#/features/chat/chat-attachments";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
@@ -11,7 +9,6 @@ import { z } from "zod";
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import { MarkdownCode } from "#/features/chat/transcript/markdown-code";
 import { MessageActions } from "#/features/chat/transcript/message-actions";
-import { Reasoning } from "#/features/chat/transcript/reasoning";
 import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
@@ -115,6 +112,7 @@ function parseChatMarkdown(markdown: string) {
 
 export function ChatMessage({
   message,
+  servers,
   streaming,
   startedAt,
   throughput,
@@ -124,6 +122,7 @@ export function ChatMessage({
   onRegenerate,
 }: {
   message: UIMessage;
+  servers?: ServerConfig[];
   streaming: boolean;
   startedAt?: number;
   throughput?: ChatThroughput;
@@ -141,19 +140,28 @@ export function ChatMessage({
   const text = message.parts
     .flatMap((part) => (part.type === "text" ? [part.content] : []))
     .join("\n\n");
-  const hasVisiblePart = message.parts.some(
-    (part) =>
-      (part.type === "tool-call" &&
-        (part.name === searchToolName || part.name === directPageToolName)) ||
-      ((part.type === "thinking" || part.type === "text") &&
-        Boolean(part.content)),
-  );
-  const thinking =
-    streaming && !message.parts.some((part) => part.type === "text");
+  const steps = message.parts.filter(isWorkStep);
+  const duration =
+    throughput?.wallTime ??
+    z.number().safeParse(message.metadata?.workDurationMs).data;
   return (
     <Message align={user ? "end" : "start"} className="text-base">
       <MessageContent className="gap-3">
-        {!user && streaming && !hasVisiblePart && <ThinkingIndicator />}
+        {!user && streaming && !steps.length && !text && <ThinkingIndicator />}
+        {!user && steps.length > 0 && (
+          <WorkTrace
+            steps={steps}
+            servers={servers}
+            streaming={streaming}
+            startedAt={startedAt}
+            duration={duration}
+            thoughtDurations={
+              throughput?.thoughtDurations ??
+              z.array(z.number()).safeParse(message.metadata?.thoughtDurations)
+                .data
+            }
+          />
+        )}
         {user &&
           attachments.data?.map(({ name, type }, index) => (
             <ChatAttachmentCard
@@ -163,30 +171,6 @@ export function ChatMessage({
             />
           ))}
         {message.parts.map((part, index) => {
-          if (part.type === "tool-call" && part.name === searchToolName) {
-            return (
-              <WebSearchTrace key={part.id} part={part} streaming={streaming} />
-            );
-          }
-          if (part.type === "tool-call" && part.name === directPageToolName) {
-            return (
-              <DirectPageTrace
-                key={part.id}
-                part={part}
-                streaming={streaming}
-              />
-            );
-          }
-          if (part.type === "thinking" && part.content) {
-            return (
-              <Reasoning
-                key={index}
-                text={part.content}
-                running={thinking}
-                startedAt={startedAt}
-              />
-            );
-          }
           if (
             user &&
             (part.type === "image" || part.type === "document") &&

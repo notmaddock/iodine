@@ -1,13 +1,5 @@
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "#/components/ui/trace";
+import { TraceStep } from "./trace-step";
+
 import {
   searchOutput,
   searchProviders,
@@ -47,57 +39,43 @@ export function WebSearchTrace({
         : "Web search interrupted";
 
   return (
-    <Trace>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine status={error ? "error" : running ? "running" : undefined}>
-            <TraceIcon>
-              <SearchIcon />
-            </TraceIcon>
-            <TraceTitle>
-              {title}
-              {query ? ` · ${query}` : ""}
-            </TraceTitle>
-            {result && (
-              <TraceDescription>
-                {searchProviders[result.provider]}
-              </TraceDescription>
+    <TraceStep
+      icon={<SearchIcon />}
+      title={query ? `${title} · ${query}` : title}
+      status={error ? "error" : running ? "running" : undefined}
+      description={result && searchProviders[result.provider]}
+      className="space-y-2 text-sm"
+    >
+      {query && (
+        <p>
+          <span className="font-medium">Query</span> {query}
+        </p>
+      )}
+      {error && <p>{error}</p>}
+      {running && <p>Waiting for search results…</p>}
+      {result &&
+        !error &&
+        (result.sources.length ? (
+          <ul className="space-y-2">
+            {result.sources.map(
+              ({ url, title: sourceTitle, snippet }, index) => (
+                <li key={`${index}-${url}`}>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-foreground underline underline-offset-2"
+                  >
+                    {sourceTitle || url}
+                  </a>
+                  {snippet && <p>{snippet}</p>}
+                </li>
+              ),
             )}
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className="space-y-2 text-sm">
-          {query && (
-            <p>
-              <span className="font-medium">Query</span> {query}
-            </p>
-          )}
-          {error && <p>{error}</p>}
-          {running && <p>Waiting for search results…</p>}
-          {result &&
-            !error &&
-            (result.sources.length ? (
-              <ul className="space-y-2">
-                {result.sources.map(
-                  ({ url, title: sourceTitle, snippet }, index) => (
-                    <li key={`${index}-${url}`}>
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium text-foreground underline underline-offset-2"
-                      >
-                        {sourceTitle || url}
-                      </a>
-                      {snippet && <p>{snippet}</p>}
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : (
-              <p>No sources returned.</p>
-            ))}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
+          </ul>
+        ) : (
+          <p>No sources returned.</p>
+        ))}
+    </TraceStep>
   );
 }

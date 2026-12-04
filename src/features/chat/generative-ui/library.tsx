@@ -173,7 +173,13 @@ const Dashboard = defineComponent({
   },
 });
 
-export const generativeUiLibrary = createLibrary({
-  root: "Dashboard",
-  components: [Dashboard, DashboardTabs, ...panels],
-});
+function createDashboardLibrary() {
+  return createLibrary({
+    root: "Dashboard",
+    components: [Dashboard, DashboardTabs, ...panels],
+  });
+}
+let library: ReturnType<typeof createDashboardLibrary> | undefined;
+export function getGenerativeUiLibrary() {
+  return (library ??= createDashboardLibrary());
+}

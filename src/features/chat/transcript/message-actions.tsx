@@ -16,7 +16,7 @@ import {
   Pencil,
   RotateCw,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCopyText } from "#/hooks/use-copy-text";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -38,26 +38,9 @@ export function MessageActions({
   onRegenerate?: () => void;
 }) {
   const item = user ? "message" : "response";
-  const [copied, setCopied] = useState(false);
-  const reset = useRef<ReturnType<typeof setTimeout>>(null);
-
-  useEffect(
-    () => () => {
-      if (reset.current !== null) clearTimeout(reset.current);
-    },
-    [],
+  const { copied, copy } = useCopyText(text, 1800, () =>
+    toast.error(`Couldn’t copy the ${item}.`),
   );
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      if (reset.current !== null) clearTimeout(reset.current);
-      reset.current = setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.error(`Couldn’t copy the ${item}.`);
-    }
-  }
 
   return (
     <TooltipProvider delay={400}>

@@ -1,5 +1,6 @@
 import { saveChat } from "#/features/chat/chat-history.functions";
 import { savedChatContent } from "#/features/chat/chat-history";
+import type { ChatThroughput } from "./chat-throughput";
 import type { TurnVersions } from "#/features/chat/chat-turn-versions";
 import type { ChatSummary } from "#/features/chat/chat-history";
 import type { UIMessage } from "@tanstack/ai";
@@ -13,6 +14,7 @@ export function useSaveChat({
   title,
   messages,
   versions,
+  throughputByMessage,
   isLoading,
   onSaved,
   onSaveFailed,
@@ -23,6 +25,7 @@ export function useSaveChat({
   title?: string;
   messages: readonly UIMessage[];
   versions?: TurnVersions;
+  throughputByMessage: Partial<Record<string, ChatThroughput>>;
   isLoading: boolean;
   onSaved: (chat: ChatSummary) => void;
   onSaveFailed: () => void;
@@ -41,6 +44,25 @@ export function useSaveChat({
     if (!userId || isLoading || messages.length === 0) return;
     const owner = userId;
     const parsed = savedChatContent.safeParse({ messages, versions });
+    if (parsed.success) {
+      for (const turn of [
+        parsed.data.messages,
+        ...(parsed.data.versions?.alternatives ?? []),
+      ]) {
+        for (const message of turn) {
+          const duration = throughputByMessage[message.id]?.wallTime;
+          if (duration !== undefined && message.role === "assistant") {
+            message.metadata = {
+              ...message.metadata,
+              attachments: message.metadata?.attachments ?? [],
+              workDurationMs: duration,
+              thoughtDurations:
+                throughputByMessage[message.id]?.thoughtDurations,
+            };
+          }
+        }
+      }
+    }
     const transcript = parsed.success ? JSON.stringify(parsed.data) : "";
     if (transcript === savedTranscript.current) return;
 
@@ -123,6 +145,7 @@ export function useSaveChat({
     onSaveFailed,
     retry,
     threadId,
+    throughputByMessage,
     title,
     userId,
     versions,

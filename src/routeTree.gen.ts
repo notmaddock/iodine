@@ -13,6 +13,7 @@ import { Route as WorkspaceRouteRouteImport } from './routes/_workspace/route'
 import { Route as WorkspaceIndexRouteImport } from './routes/_workspace/index'
 import { Route as WorkspaceCChatIdRouteImport } from './routes/_workspace/c/$chatId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiMcpCallbackRouteImport } from './routes/api/mcp/callback'
 
 const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
   id: '/_workspace',
@@ -33,16 +34,23 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMcpCallbackRoute = ApiMcpCallbackRouteImport.update({
+  id: '/api/mcp/callback',
+  path: '/api/mcp/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof WorkspaceIndexRoute
   '/c/$chatId': typeof WorkspaceCChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/mcp/callback': typeof ApiMcpCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof WorkspaceIndexRoute
   '/c/$chatId': typeof WorkspaceCChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/mcp/callback': typeof ApiMcpCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -50,23 +58,26 @@ export interface FileRoutesById {
   '/_workspace/': typeof WorkspaceIndexRoute
   '/_workspace/c/$chatId': typeof WorkspaceCChatIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/mcp/callback': typeof ApiMcpCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/c/$chatId' | '/api/auth/$'
+  fullPaths: '/' | '/c/$chatId' | '/api/auth/$' | '/api/mcp/callback'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/c/$chatId' | '/api/auth/$'
+  to: '/' | '/c/$chatId' | '/api/auth/$' | '/api/mcp/callback'
   id:
     | '__root__'
     | '/_workspace'
     | '/_workspace/'
     | '/_workspace/c/$chatId'
     | '/api/auth/$'
+    | '/api/mcp/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiMcpCallbackRoute: typeof ApiMcpCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +110,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mcp/callback': {
+      id: '/api/mcp/callback'
+      path: '/api/mcp/callback'
+      fullPath: '/api/mcp/callback'
+      preLoaderRoute: typeof ApiMcpCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -119,6 +137,7 @@ const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiMcpCallbackRoute: ApiMcpCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -43,6 +43,10 @@ function estimatePhase(phase: Phase | undefined) {
 }
 
 export function measureChatThroughput(startedAt: number) {
+  const thoughts = new Map<
+    string,
+    { start: number; end: number; visible: boolean }
+  >();
   let thinking: Phase | undefined;
   let reply: Phase | undefined;
   let inputTokens: number | undefined;
@@ -51,6 +55,21 @@ export function measureChatThroughput(startedAt: number) {
 
   return {
     record(chunk: StreamChunk, now: number) {
+      if (
+        chunk.type === "REASONING_MESSAGE_START" ||
+        chunk.type === "REASONING_MESSAGE_CONTENT" ||
+        chunk.type === "REASONING_MESSAGE_END"
+      ) {
+        const thought = thoughts.get(chunk.messageId) ?? {
+          start: now,
+          end: now,
+          visible: false,
+        };
+        thought.end = now;
+        if (chunk.type === "REASONING_MESSAGE_CONTENT" && chunk.delta)
+          thought.visible = true;
+        thoughts.set(chunk.messageId, thought);
+      }
       if (chunk.type === "REASONING_MESSAGE_CONTENT" && chunk.delta) {
         thinking = recordDelta(thinking, chunk.delta, now);
       }
@@ -89,6 +108,9 @@ export function measureChatThroughput(startedAt: number) {
           reportedThinkingTokens === undefined && thinking !== undefined,
         ttft: firstTokenAt === undefined ? undefined : firstTokenAt - startedAt,
         replyLatency: reply ? reply.firstAt - startedAt : undefined,
+        thoughtDurations: [...thoughts.values()]
+          .filter((t) => t.visible)
+          .map((t) => t.end - t.start),
         wallTime,
       };
     },

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { listServers } from "#/features/settings/mcp/mcp.functions";
 import { ChatMessage } from "#/features/chat/transcript/chat-message";
 import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
 import { Message, MessageContent } from "#/components/ui/message";
@@ -39,6 +41,47 @@ export function ChatTranscript({
   onEdit: (text: string) => void;
   onRegenerate: () => void;
 }) {
+  // The SDK can emit a separate assistant message for each tool round.
+  const turns: { key: string; message: UIMessage }[] = [];
+  for (const message of messages) {
+    const previous = turns.at(-1);
+    if (
+      message.role === "assistant" &&
+      previous?.message.role === "assistant"
+    ) {
+      previous.message.parts.push(...message.parts);
+      previous.message.id = message.id;
+      previous.message.metadata = {
+        ...previous.message.metadata,
+        ...message.metadata,
+      };
+    } else
+      turns.push({
+        key: message.id,
+        message: { ...message, parts: [...message.parts] },
+      });
+  }
+  const needsNames = messages.some((message) =>
+    message.parts.some(
+      (part) =>
+        part.type === "tool-call" &&
+        part.name.startsWith("mcp_") &&
+        !part.resultMetadata,
+    ),
+  );
+  const [servers, setServers] =
+    useState<Awaited<ReturnType<typeof listServers>>>();
+  useEffect(() => {
+    if (!needsNames || servers) return;
+    const controller = new AbortController();
+    void listServers({ signal: controller.signal }).then(
+      (value) => {
+        if (!controller.signal.aborted) setServers(value);
+      },
+      () => {},
+    );
+    return () => controller.abort();
+  }, [needsNames, servers]);
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="start">
       <MessageScroller>
@@ -49,8 +92,8 @@ export function ChatTranscript({
           <MessageScrollerContent
             className={cn("mx-auto w-full gap-6 px-4 py-6", widthClassName)}
           >
-            {messages.map((message, index) => {
-              const isLast = message === messages.at(-1);
+            {turns.map(({ message, key }, index) => {
+              const isLast = index === turns.length - 1;
               // A version replaces a message in place. Keep the scroller's
               // anchor element mounted while the message content changes.
               return (
@@ -60,7 +103,8 @@ export function ChatTranscript({
                   scrollAnchor={message.role === "user"}
                 >
                   <ChatMessage
-                    key={message.id}
+                    key={key}
+                    servers={servers}
                     message={message}
                     streaming={isLoading && isLast}
                     startedAt={isLast ? turnStartedAt : undefined}

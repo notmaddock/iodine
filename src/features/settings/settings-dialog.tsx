@@ -11,6 +11,7 @@ import {
   GlobeIcon,
   LoaderCircleIcon,
   PaletteIcon,
+  PlugIcon,
   PanelsTopLeftIcon,
   XIcon,
 } from "lucide-react";
@@ -19,6 +20,8 @@ import { AppearanceSection } from "./appearance/appearance-section";
 import { GenerativeUiSection } from "./generative-ui/generative-ui-section";
 import { useAccountSettings } from "./use-account-settings";
 import { WebSearchSection } from "./web-search/web-search-section";
+
+import { McpSection } from "./mcp/mcp-section";
 
 const sections = [
   {
@@ -34,6 +37,13 @@ const sections = [
     icon: GlobeIcon,
     Panel: WebSearchSection,
     needsAccountSettings: true,
+  },
+  {
+    id: "mcp",
+    label: "MCP",
+    icon: PlugIcon,
+    Panel: McpSection,
+    needsAccountSettings: false,
   },
   {
     id: "generative-ui",
@@ -135,7 +145,11 @@ export function SettingsDialog({
                       >
                         {label}
                       </h2>
-                      <Panel account={account} open={open} />
+                      <Panel
+                        key={userId}
+                        account={account}
+                        open={open && section === value}
+                      />
                     </>
                   )}
                 </section>
