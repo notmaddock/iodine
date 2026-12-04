@@ -20,8 +20,8 @@ export function GenerativeUiSection({
           Enable Generative UI
         </label>
         <p id={id + "-hint"} className="text-muted-foreground">
-          Let the model build charts, tables, metric cards, and expandable
-          details directly in new replies.
+          Let the model build interactive charts, tables, sliders, and
+          dashboards directly in new replies.
         </p>
       </div>
       <Switch

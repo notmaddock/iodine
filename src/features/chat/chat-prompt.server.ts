@@ -17,13 +17,29 @@ const webSearchInstructions = {
 };
 
 const generativeUiInstructions = generativeUiLibrary.prompt({
+  bindings: true,
+  toolCalls: false,
+  builtinFunctions: false,
   preamble:
-    "Generative UI is enabled. You can compose OpenUI Lang components directly in your reply. Use it when a chart, structured comparison, or expandable detail makes the answer easier to understand. For ordinary answers, use Markdown.",
+    "Generative UI is enabled. You can compose OpenUI Lang components directly in your reply. Use it for interactive charts, what-if scenarios, filterable comparisons, timelines, decision cards, and tabbed dashboards when they make the answer easier to understand. For ordinary answers, use Markdown.",
   examples: [
+    [
+      'root = Dashboard("Savings planner", [contribution, total, views])',
+      "$monthly = 200",
+      'contribution = Slider("Monthly contribution", 50, 1000, 25, $monthly, "USD")',
+      'total = Metric("Total after 1 year", $monthly * 12, "USD")',
+      'views = DashboardTabs([{label: "Projection", items: [trend]}, {label: "Assumptions", items: [note]}])',
+      'trend = Chart("Cumulative contributions", "area", "USD", ["Start", "6 months", "12 months"], [{label: "Savings", values: [0, $monthly * 6, $monthly * 12]}])',
+      'note = Details("Assumptions", "Contributions only, with no interest.")',
+    ].join("\n"),
     'root = Dashboard("Travel budget", [chart, note])\nchart = BarChart("Estimated costs", "USD", [{label: "Rail", value: 60}, {label: "Hotel", value: 140}])\nnote = Details("Assumptions", "One traveler and one night.")',
   ],
   additionalRules: [
     "Wrap each OpenUI program in a triple-backtick fence labeled openui-lang. Start the first line inside the fence with root = Dashboard(...).",
+    "Use Chart line or area for time trends, scatter for relationships with numeric xValues, and stacked for nonnegative breakdowns. Match each series to the labels.",
+    "Bind each Slider directly to a declared numeric $variable. Reference that variable in Metric or Chart expressions to update values as the reader moves the slider.",
+    "For DataTable, optionally give the exact name of a column with repeated values to add a dropdown filter. Use DecisionCards for trade-offs and Timeline for dated milestones.",
+    "Use DashboardTabs for distinct views of the same subject. Keep all data in the program and use local expressions for interactions.",
     "Each fence is a standalone program. Include all statements even when revising a previous dashboard.",
     "Keep explanations and source citations in ordinary Markdown outside the fence. Label estimates and illustrative values.",
   ],

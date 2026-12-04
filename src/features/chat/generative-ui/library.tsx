@@ -1,56 +1,30 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import {
   createLibrary,
   defineComponent,
   useRenderNode,
 } from "@openuidev/react-lang";
 import { z } from "zod";
+import { Chart } from "./charts";
+import { DataTable } from "./data-table";
+import { DecisionCards, Slider, Timeline } from "./interactive";
 
 const Metric = defineComponent({
   name: "Metric",
   description: "Highlight a key figure. Include its unit in the value.",
-  props: z.object({ label: z.string(), value: z.string() }),
-  component: ({ props: { label, value } }) => (
+  props: z.object({
+    label: z.string(),
+    value: z.union([z.string(), z.number()]),
+    unit: z.string().optional(),
+  }),
+  component: ({ props: { label, value, unit } }) => (
     <dl className="rounded-lg border bg-background p-3">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+      <dd className="text-xl font-semibold tabular-nums">
+        {typeof value === "number" ? value.toLocaleString("en-US") : value}
+        {unit && ` ${unit}`}
+      </dd>
     </dl>
-  ),
-});
-
-const DataTable = defineComponent({
-  name: "DataTable",
-  description: "Compare data in a table, with one cell per column in each row.",
-  props: z.object({
-    title: z.string(),
-    columns: z.array(z.string()).min(1).max(8),
-    rows: z.array(z.array(z.string()).max(8)).max(30),
-  }),
-  component: ({ props: { title, columns, rows } }) => (
-    <div className="overflow-x-auto rounded-lg border bg-background">
-      <table className="w-full text-left text-sm">
-        <caption className="px-3 py-2 text-left font-medium">{title}</caption>
-        <thead className="bg-muted/50">
-          <tr>
-            {columns.map((column, index) => (
-              <th key={index} scope="col" className="px-3 py-2 font-medium">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} className="border-t">
-              {columns.map((_, column) => (
-                <td key={column} className="px-3 py-2">
-                  {row[column]}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   ),
 });
 
@@ -110,13 +84,78 @@ const Details = defineComponent({
   ),
 });
 
+const panels = [
+  Metric,
+  DataTable,
+  BarChart,
+  Chart,
+  Details,
+  Slider,
+  Timeline,
+  DecisionCards,
+] as const;
+const panel = z.union([
+  Metric.ref,
+  DataTable.ref,
+  BarChart.ref,
+  Chart.ref,
+  Details.ref,
+  Slider.ref,
+  Timeline.ref,
+  DecisionCards.ref,
+]);
+
+const DashboardTabs = defineComponent({
+  name: "DashboardTabs",
+  description:
+    "Organize dashboard panels into named tabs. Each tab has a short label and an items array of component references.",
+  props: z.object({
+    tabs: z
+      .array(
+        z.object({
+          label: z.string(),
+          items: z.array(panel).min(1).max(12),
+        }),
+      )
+      .min(2)
+      .max(6),
+  }),
+  component: ({ props: { tabs } }) => {
+    const render = useRenderNode();
+    return (
+      <Tabs defaultValue="0" className="min-w-0">
+        <TabsList
+          aria-label="Dashboard views"
+          className="max-w-full justify-start overflow-x-auto"
+        >
+          {tabs.map(({ label }, index) => (
+            <TabsTrigger key={index} value={String(index)} className="shrink-0">
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {tabs.map(({ items }, index) => (
+          <TabsContent
+            key={index}
+            value={String(index)}
+            className="min-w-0 space-y-3"
+            keepMounted
+          >
+            {render(items)}
+          </TabsContent>
+        ))}
+      </Tabs>
+    );
+  },
+});
+
 const Dashboard = defineComponent({
   name: "Dashboard",
-  description: "Group related metrics, charts, tables, and expandable details.",
+  description: "Group charts, controls, tables, and related dashboard panels.",
   props: z.object({
     title: z.string(),
     items: z
-      .array(z.union([Metric.ref, DataTable.ref, BarChart.ref, Details.ref]))
+      .array(z.union([panel, DashboardTabs.ref]))
       .min(1)
       .max(12),
   }),
@@ -136,5 +175,5 @@ const Dashboard = defineComponent({
 
 export const generativeUiLibrary = createLibrary({
   root: "Dashboard",
-  components: [Dashboard, Metric, DataTable, BarChart, Details],
+  components: [Dashboard, DashboardTabs, ...panels],
 });
