@@ -1,7 +1,11 @@
+import { toolRoundLimits } from "./chat-settings";
 import { chatMcpSources } from "#/features/settings/mcp/chat-tools.server";
 import { directPageToolName, directPageUrls } from "./direct-page";
 import { createDirectPageTool } from "./direct-page.server";
-import { getChatSystemPrompts } from "#/features/chat/chat-prompt.server";
+import {
+  finalAnswerInstruction,
+  getChatSystemPrompts,
+} from "#/features/chat/chat-prompt.server";
 import { readGenerativeUiSetting } from "#/features/settings/generative-ui/settings.server";
 import {
   getSearchConnection,
@@ -106,7 +110,9 @@ export async function createChatResponse(
     ...(directUrls.length ? [createDirectPageTool(directUrls, signal)] : []),
     ...(connection ? [createWebSearchTool(connection, signal)] : []),
   ];
-  let toolRounds = directUrls.length ? 5 : 4;
+  let toolRounds = directUrls.length
+    ? toolRoundLimits.directOpening
+    : toolRoundLimits.default;
   let firstModelRequest = true;
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
     const content = parts.filter(
@@ -141,7 +147,7 @@ export async function createChatResponse(
                 config.tools.some((tool) => tool.name.startsWith(prefix)),
               )
               .map(({ name }) => name);
-            if (mcpNames.length) toolRounds = 12;
+            if (mcpNames.length) toolRounds = toolRoundLimits.mcp;
             return {
               systemPrompts: getChatSystemPrompts(
                 Boolean(connection),
@@ -155,10 +161,7 @@ export async function createChatResponse(
             return;
           return {
             tools: [],
-            systemPrompts: [
-              ...config.systemPrompts,
-              "Write your final answer now using the tool results already collected. Report verified findings and identify any requested data you could not retrieve.",
-            ],
+            systemPrompts: [...config.systemPrompts, finalAnswerInstruction],
           };
         },
       },
