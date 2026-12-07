@@ -1,0 +1,10 @@
+DROP TABLE web_search_settings;
+ALTER TABLE generative_ui_settings RENAME TO chat_preferences;
+ALTER TABLE chat_preferences RENAME COLUMN enabled TO generativeUi;
+ALTER TABLE chat_preferences ADD COLUMN directOpening INTEGER NOT NULL DEFAULT 0;
+DELETE FROM mcp_servers;
+ALTER TABLE mcp_servers DROP COLUMN name;
+ALTER TABLE mcp_servers DROP COLUMN url;
+ALTER TABLE mcp_servers DROP COLUMN mode;
+ALTER TABLE mcp_servers ADD COLUMN tools_json TEXT;
+ALTER TABLE mcp_servers ADD COLUMN tools_expires INTEGER;

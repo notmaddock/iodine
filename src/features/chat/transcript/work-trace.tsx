@@ -1,4 +1,3 @@
-import type { ServerConfig } from "#/features/settings/mcp/contracts";
 import { McpCallTrace } from "./mcp-call-trace";
 import { TraceStep } from "./trace-step";
 import type { UIMessage } from "@tanstack/ai";
@@ -40,14 +39,12 @@ export function isWorkStep(part: Part): part is Step {
 
 export function WorkTrace({
   steps,
-  servers,
   thoughtDurations,
   streaming,
   startedAt,
   duration,
 }: {
   steps: Step[];
-  servers?: ServerConfig[];
   thoughtDurations?: number[];
   streaming: boolean;
   startedAt?: number;
@@ -140,7 +137,6 @@ export function WorkTrace({
                 key={part.id}
                 part={part}
                 streaming={streaming}
-                servers={servers}
               />
             );
           })}

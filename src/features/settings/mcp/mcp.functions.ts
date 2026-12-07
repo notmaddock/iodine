@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseHeader } from "@tanstack/react-start/server";
 import { getAuthSession } from "#/features/auth/auth.server";
 import { z } from "zod";
-import { config } from "./contracts";
-import { list, save, remove, setWolframEnabled } from "./settings.server";
+import { providerId } from "./catalog";
+import { list, save } from "./settings.server";
 import { connect } from "./connection.server";
 
 async function user() {
@@ -15,12 +15,11 @@ async function user() {
 export const listServers = createServerFn({ method: "GET" }).handler(async () =>
   list(await user()),
 );
-export const toggleWolfram = createServerFn({ method: "POST" })
-  .validator(z.boolean())
-  .handler(async ({ data }) => setWolframEnabled(await user(), data));
 export const saveServer = createServerFn({ method: "POST" })
   .validator(
-    config.extend({
+    z.object({
+      id: providerId,
+      enabled: z.boolean(),
       token: z
         .string()
         .trim()
@@ -30,10 +29,9 @@ export const saveServer = createServerFn({ method: "POST" })
         .optional(),
     }),
   )
-  .handler(async ({ data }) => save(await user(), data, data.token));
-export const removeServer = createServerFn({ method: "POST" })
-  .validator(z.uuid())
-  .handler(async ({ data }) => remove(await user(), data));
+  .handler(async ({ data }) =>
+    save(await user(), data.id, data.enabled, data.token),
+  );
 export const connectServer = createServerFn({ method: "POST" })
-  .validator(z.uuid())
+  .validator(providerId)
   .handler(async ({ data }) => connect(await user(), data));

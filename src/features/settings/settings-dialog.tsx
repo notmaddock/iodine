@@ -19,7 +19,7 @@ import { useId, useState } from "react";
 import { AppearanceSection } from "./appearance/appearance-section";
 import { GenerativeUiSection } from "./generative-ui/generative-ui-section";
 import { useAccountSettings } from "./use-account-settings";
-import { WebSearchSection } from "./web-search/web-search-section";
+import { DirectOpeningSection } from "./direct-opening-section";
 
 import { McpSection } from "./mcp/mcp-section";
 
@@ -32,10 +32,10 @@ const sections = [
     needsAccountSettings: false,
   },
   {
-    id: "web-search",
-    label: "Web search",
+    id: "direct-opening",
+    label: "Opening links",
     icon: GlobeIcon,
-    Panel: WebSearchSection,
+    Panel: DirectOpeningSection,
     needsAccountSettings: true,
   },
   {

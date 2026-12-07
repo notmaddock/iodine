@@ -6,12 +6,7 @@ import {
   finalAnswerInstruction,
   getChatSystemPrompts,
 } from "#/features/chat/chat-prompt.server";
-import { readGenerativeUiSetting } from "#/features/settings/generative-ui/settings.server";
-import {
-  getSearchConnection,
-  readSearchSettings,
-} from "#/features/settings/web-search/settings.server";
-import { createWebSearchTool } from "#/features/chat/web-search-tool.server";
+import { readPreferences } from "#/features/settings/preferences.server";
 import {
   attachmentBudget,
   imageLimit,
@@ -91,25 +86,22 @@ export async function createChatResponse(
 
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
-  const [searchSettings, generativeUiEnabled] = await Promise.all([
-    readSearchSettings(userId),
-    readGenerativeUiSetting(userId),
+  const [preferences, mcp] = await Promise.all([
+    readPreferences(userId),
+    chatMcpSources(userId, signal),
   ]);
-  const connection = await getSearchConnection(userId, searchSettings);
   const latest = messages.at(-1);
   const directUrls =
-    searchSettings?.allow_direct_opening === 1 && latest?.role === "user"
+    preferences.directOpening && latest?.role === "user"
       ? directPageUrls(
           latest.parts
             .flatMap((part) => (part.type === "text" ? [part.content] : []))
             .join("\n"),
         )
       : [];
-  const mcp = await chatMcpSources(userId, signal);
-  const tools = [
-    ...(directUrls.length ? [createDirectPageTool(directUrls, signal)] : []),
-    ...(connection ? [createWebSearchTool(connection, signal)] : []),
-  ];
+  const tools = directUrls.length
+    ? [createDirectPageTool(directUrls, signal)]
+    : [];
   let toolRounds = directUrls.length
     ? toolRoundLimits.directOpening
     : toolRoundLimits.default;
@@ -150,8 +142,7 @@ export async function createChatResponse(
             if (mcpNames.length) toolRounds = toolRoundLimits.mcp;
             return {
               systemPrompts: getChatSystemPrompts(
-                Boolean(connection),
-                generativeUiEnabled,
+                preferences.generativeUi,
                 directUrls.length > 0,
                 mcpNames,
               ),

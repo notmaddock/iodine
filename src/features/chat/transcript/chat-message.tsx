@@ -1,4 +1,3 @@
-import type { ServerConfig } from "#/features/settings/mcp/contracts";
 import { WorkTrace, isWorkStep } from "./work-trace";
 import { attachmentLabel } from "#/features/chat/chat-attachments";
 import { Button } from "#/components/ui/button";
@@ -112,7 +111,6 @@ function parseChatMarkdown(markdown: string) {
 
 export function ChatMessage({
   message,
-  servers,
   streaming,
   startedAt,
   throughput,
@@ -122,7 +120,6 @@ export function ChatMessage({
   onRegenerate,
 }: {
   message: UIMessage;
-  servers?: ServerConfig[];
   streaming: boolean;
   startedAt?: number;
   throughput?: ChatThroughput;
@@ -151,7 +148,6 @@ export function ChatMessage({
         {!user && steps.length > 0 && (
           <WorkTrace
             steps={steps}
-            servers={servers}
             streaming={streaming}
             startedAt={startedAt}
             duration={duration}

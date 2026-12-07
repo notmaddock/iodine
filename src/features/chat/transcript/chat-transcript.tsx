@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-import { listServers } from "#/features/settings/mcp/mcp.functions";
 import { ChatMessage } from "#/features/chat/transcript/chat-message";
 import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
 import { Message, MessageContent } from "#/components/ui/message";
@@ -61,27 +59,6 @@ export function ChatTranscript({
         message: { ...message, parts: [...message.parts] },
       });
   }
-  const needsNames = messages.some((message) =>
-    message.parts.some(
-      (part) =>
-        part.type === "tool-call" &&
-        part.name.startsWith("mcp_") &&
-        !part.resultMetadata,
-    ),
-  );
-  const [servers, setServers] =
-    useState<Awaited<ReturnType<typeof listServers>>>();
-  useEffect(() => {
-    if (!needsNames || servers) return;
-    const controller = new AbortController();
-    void listServers({ signal: controller.signal }).then(
-      (value) => {
-        if (!controller.signal.aborted) setServers(value);
-      },
-      () => {},
-    );
-    return () => controller.abort();
-  }, [needsNames, servers]);
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="start">
       <MessageScroller>
@@ -104,7 +81,6 @@ export function ChatTranscript({
                 >
                   <ChatMessage
                     key={key}
-                    servers={servers}
                     message={message}
                     streaming={isLoading && isLast}
                     startedAt={isLast ? turnStartedAt : undefined}

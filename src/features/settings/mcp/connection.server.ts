@@ -1,10 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  StreamableHTTPClientTransport,
-  StreamableHTTPError,
-} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type {
   OAuthClientProvider,
   OAuthDiscoveryState,
@@ -17,7 +14,7 @@ import { symmetricEncrypt, symmetricDecrypt } from "better-auth/crypto";
 import { env as bindings } from "cloudflare:workers";
 import { env } from "#/env";
 import { validateDestination } from "#/lib/public-url.server";
-import { firecrawlEndpoints, presets, wolframAuthMode } from "./contracts";
+import { catalog } from "./catalog";
 import { credentialKey } from "./settings.server";
 import type { ServerRow } from "./settings.server";
 
@@ -27,9 +24,9 @@ export function connection(
   signal: AbortSignal,
   interactive = false,
 ) {
-  const endpoint = new URL(row.url);
-  const wolframMode = wolframAuthMode(endpoint.href);
-  const encryptionKey = credentialKey(row.user_id, row.id, row.url);
+  const endpoint = new URL(catalog[row.id].url);
+  const mode = catalog[row.id].mode;
+  const encryptionKey = credentialKey(row.user_id, row.id);
   const decrypt = (data: string) =>
     symmetricDecrypt({ key: encryptionKey, data });
   async function write(
@@ -62,7 +59,7 @@ export function connection(
     },
     async clientInformation() {
       if (
-        row.url === presets[0].url &&
+        row.id === "github" &&
         process.env.MCP_GITHUB_CLIENT_ID &&
         process.env.MCP_GITHUB_CLIENT_SECRET
       )
@@ -131,7 +128,7 @@ export function connection(
     },
   };
   const transport = new StreamableHTTPClientTransport(endpoint, {
-    authProvider: row.mode === "oauth" ? provider : undefined,
+    authProvider: mode === "oauth" ? provider : undefined,
     async fetch(input, init) {
       const url = new URL(input instanceof Request ? input.url : input);
       if (url.protocol !== "https:") throw new Error("HTTPS required.");
@@ -140,17 +137,11 @@ export function connection(
         AbortSignal.timeout(20000),
         ...(init?.signal ? [init.signal] : []),
       ]);
-      await validateDestination(url, timeout);
+      if (url.href !== endpoint.href) await validateDestination(url, timeout);
       const headers = new Headers(init?.headers);
-      if (url.href === endpoint.href && wolframMode && row.mode !== wolframMode)
-        throw new Error("Update the authentication method in MCP settings.");
-      if (row.mode === "bearer" && url.href === endpoint.href) {
-        if (row.bearer)
-          headers.set("Authorization", "Bearer " + (await decrypt(row.bearer)));
-        else if (wolframMode === "bearer")
-          throw new Error("Enter your Wolfram MCP Service API key.");
-        else if (url.href.replace(/\/$/, "") === firecrawlEndpoints.bearer)
-          throw new Error("Enter a Firecrawl API key in MCP settings.");
+      if (mode === "bearer" && url.href === endpoint.href) {
+        if (!row.bearer) throw new Error("Missing API key.");
+        headers.set("Authorization", "Bearer " + (await decrypt(row.bearer)));
       }
       const response = await fetch(url, {
         ...init,
@@ -184,14 +175,13 @@ export function connection(
 export async function connect(user: string, id: string) {
   const row = await db
     .prepare(
-      "UPDATE mcp_servers SET revision=?,state=NULL,verifier=NULL WHERE user_id=? AND id=? RETURNING *",
+      "UPDATE mcp_servers SET revision=?,tools_json=NULL,tools_expires=NULL,state=NULL,verifier=NULL WHERE user_id=? AND id=? RETURNING *",
     )
     .bind(crypto.randomUUID(), user, id)
     .first<ServerRow>();
   if (!row) throw new Error("Server no longer exists.");
   if (
-    row.url === presets[0].url &&
-    row.mode === "oauth" &&
+    row.id === "github" &&
     (!process.env.MCP_GITHUB_CLIENT_ID || !process.env.MCP_GITHUB_CLIENT_SECRET)
   )
     throw new Error(
@@ -200,20 +190,10 @@ export async function connect(user: string, id: string) {
   const conn = connection(row, AbortSignal.timeout(30000), true);
   try {
     await conn.client.connect(conn.transport);
-    await conn.client.listTools();
     return null;
   } catch (error) {
     const url = conn.redirect();
     if (url) return url;
-    if (
-      wolframAuthMode(row.url) === "bearer" &&
-      (!row.bearer ||
-        (error instanceof StreamableHTTPError &&
-          [401, 403].includes(error.code ?? 0)))
-    )
-      throw new Error(
-        "Wolfram MCP Service requires a valid subscription API key.",
-      );
     throw new Error("Connection failed. Check the endpoint and credentials.");
   } finally {
     await conn.close();

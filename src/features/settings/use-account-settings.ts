@@ -1,28 +1,14 @@
-import {
-  getAccountSettings,
-  saveGenerativeUiSetting,
-  saveWebSearchSettings,
-} from "#/features/settings/settings.functions";
-import type { SearchProvider } from "#/features/settings/web-search/contracts";
+import { getAccountSettings, savePreference } from "./settings.functions";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 type Settings = Awaited<ReturnType<typeof getAccountSettings>>;
-type SettingsChange = Partial<
-  Pick<Settings["webSearch"], "enabled" | "provider" | "allowDirectOpening">
-> & {
-  keys?: Partial<Record<SearchProvider, string | null>>;
-};
-
 export function useAccountSettings(userId: string, open: boolean) {
   const [settings, setSettings] = useState<Settings>();
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const [savingGenerativeUi, setSavingGenerativeUi] = useState(false);
-  const savingGenerativeUiRef = useRef(false);
-
   useEffect(() => {
     if (!open || settings) return;
     const controller = new AbortController();
@@ -51,59 +37,21 @@ export function useAccountSettings(userId: string, open: boolean) {
     setAttempt((value) => value + 1);
   }
 
-  async function save(change: SettingsChange) {
-    if (!settings || savingRef.current) return false;
+  async function save(setting: keyof Settings, enabled: boolean) {
+    if (!settings || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     try {
-      const updated = await saveWebSearchSettings({
-        data: {
-          userId,
-          ...change,
-          keys: change.keys ?? {},
-        },
-      });
+      await savePreference({ data: { userId, setting, enabled } });
       setSettings(
-        (previous) => previous && { ...previous, webSearch: updated },
+        (previous) => previous && { ...previous, [setting]: enabled },
       );
-      return true;
     } catch {
-      toast.error("Couldn’t save web search settings. Try again.", {
-        id: "web-search-save",
-      });
-      return false;
+      toast.error("Couldn’t save settings. Try again.");
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
   }
-
-  async function saveGenerativeUi(enabled: boolean) {
-    if (!settings || savingGenerativeUiRef.current) return;
-    savingGenerativeUiRef.current = true;
-    setSavingGenerativeUi(true);
-    try {
-      const updated = await saveGenerativeUiSetting({
-        data: { userId, enabled },
-      });
-      setSettings(
-        (previous) => previous && { ...previous, generativeUi: updated },
-      );
-    } catch {
-      toast.error("Couldn’t save Generative UI settings. Try again.", {
-        id: "generative-ui-save",
-      });
-    } finally {
-      savingGenerativeUiRef.current = false;
-      setSavingGenerativeUi(false);
-    }
-  }
-
-  return {
-    settings,
-    loadFailed,
-    retryLoad,
-    webSearch: { saving, save },
-    generativeUi: { saving: savingGenerativeUi, save: saveGenerativeUi },
-  };
+  return { settings, loadFailed, retryLoad, saving, save };
 }

@@ -10,7 +10,7 @@ export function GenerativeUiSection({
   open: boolean;
 }) {
   const id = useId();
-  const { settings, generativeUi } = account;
+  const { settings, saving, save } = account;
   if (!open || !settings) return null;
 
   return (
@@ -28,8 +28,8 @@ export function GenerativeUiSection({
         id={id}
         aria-describedby={id + "-hint"}
         checked={settings.generativeUi}
-        disabled={generativeUi.saving}
-        onCheckedChange={(checked) => void generativeUi.save(checked)}
+        disabled={saving}
+        onCheckedChange={(checked) => void save("generativeUi", checked)}
       />
     </div>
   );

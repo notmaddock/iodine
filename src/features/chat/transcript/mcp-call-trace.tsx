@@ -1,27 +1,27 @@
 import { McpPayload } from "./mcp-payload";
-import { mcpCallDetails, serverBrand } from "#/features/settings/mcp/contracts";
-import type { ServerConfig } from "#/features/settings/mcp/contracts";
+import {
+  catalog,
+  providerId,
+  providerBrand,
+} from "#/features/settings/mcp/catalog";
+import { mcpCallDetails } from "#/features/settings/mcp/contracts";
 import { ServerIcon } from "#/features/settings/mcp/server-icon";
 import type { ToolCallPart } from "@tanstack/ai";
 import { TraceStep } from "./trace-step";
 
 export function McpCallTrace({
   part,
-  servers,
   streaming,
 }: {
   part: ToolCallPart;
-  servers?: ServerConfig[];
   streaming: boolean;
 }) {
   const details = mcpCallDetails.safeParse(part.resultMetadata).data;
   const [, prefix] = part.name.split("_");
-  const server = details
-    ? undefined
-    : servers?.find((item) => item.id.replaceAll("-", "").startsWith(prefix));
-  const name = details?.tool ?? part.name.replace(/^mcp_[a-f0-9]+_\d+_/, "");
-  const serverName = details?.server ?? server?.name;
-  const brand = details?.brand ?? serverBrand(server?.url ?? "");
+  const id = providerId.safeParse(prefix).data;
+  const name = details?.tool ?? part.name.replace(/^mcp_[a-z0-9]+_\d+_/, "");
+  const serverName = details?.server ?? (id && catalog[id].name);
+  const brand = details?.brand ?? (id ? providerBrand(id) : "");
   const failed = part.state === "error" || details?.failed;
   const running = streaming && part.state !== "complete" && !failed;
   const response =
