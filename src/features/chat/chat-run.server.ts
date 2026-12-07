@@ -13,7 +13,6 @@ import {
   imageLimit,
   supportsAttachment,
 } from "#/features/chat/chat-attachments";
-import { getAuthSession } from "#/features/auth/auth.server";
 import { chatId, transcript } from "#/features/chat/chat-history";
 import { chatModels } from "#/features/chat/chat-models";
 import { withChatTitle } from "#/features/chat/chat-title.server";
@@ -24,8 +23,6 @@ import {
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 import { createMistralText } from "@tanstack/ai-mistral";
-import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 
@@ -45,18 +42,22 @@ const chatRequest = z.object({
   }),
 });
 
-export const streamChat = createServerFn({ method: "POST" })
-  .validator((input: unknown) => chatRequest.parse(input))
-  .handler(({ data }) => createChatResponse(getRequest(), data));
-
-async function createChatResponse(
+export async function createChatResponse(
   request: Request,
-  { messages, threadId, runId, options }: z.output<typeof chatRequest>,
+  userId: string,
+  routeId: string,
 ) {
-  const session = await getAuthSession(request);
-  if (!session) {
-    return new Response("Sign in to chat.", { status: 401 });
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return new Response("Invalid JSON.", { status: 400 });
   }
+  const parsed = chatRequest.safeParse(payload);
+  if (!parsed.success || parsed.data.threadId !== routeId) {
+    return new Response("Invalid chat request.", { status: 400 });
+  }
+  const { messages, threadId, runId, options } = parsed.data;
   const model = chatModels.find(({ id }) => id === options.model);
   const effort = model?.efforts.find((value) => value === options.effort);
   if (!model || !effort) {
@@ -87,10 +88,10 @@ async function createChatResponse(
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
   const [searchSettings, generativeUiEnabled] = await Promise.all([
-    readSearchSettings(session.user.id),
-    readGenerativeUiSetting(session.user.id),
+    readSearchSettings(userId),
+    readGenerativeUiSetting(userId),
   ]);
-  const connection = await getSearchConnection(session.user.id, searchSettings);
+  const connection = await getSearchConnection(userId, searchSettings);
   const latest = messages.at(-1);
   const directUrls =
     searchSettings?.allow_direct_opening === 1 && latest?.role === "user"
@@ -100,7 +101,7 @@ async function createChatResponse(
             .join("\n"),
         )
       : [];
-  const mcp = await chatMcpSources(session.user.id, signal);
+  const mcp = await chatMcpSources(userId, signal);
   const tools = [
     ...(directUrls.length ? [createDirectPageTool(directUrls, signal)] : []),
     ...(connection ? [createWebSearchTool(connection, signal)] : []),

@@ -16,7 +16,6 @@ import {
   generatedChatTitle,
   openingPromptTitle,
 } from "#/features/chat/chat-history";
-import { streamChat } from "#/features/chat/chat.functions";
 import { measureChatThroughput } from "#/features/chat/chat-throughput";
 import type { ChatThroughput } from "#/features/chat/chat-throughput";
 import type { AuthControls } from "#/features/auth/use-auth";
@@ -87,8 +86,10 @@ export function Chat({
   const { messages, sendMessage, stop, isLoading, error, reload, setMessages } =
     useChat({
       fetcher: (input, { signal }) =>
-        streamChat({
-          data: {
+        fetch(`/api/chat/${threadId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
             messages: input.messages,
             threadId: input.threadId,
             runId: input.runId,
@@ -98,7 +99,7 @@ export function Chat({
                   effort: revisionRun.current.effort,
                 }
               : input.data,
-          },
+          }),
           signal,
         }),
       threadId,

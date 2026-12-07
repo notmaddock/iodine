@@ -1,5 +1,5 @@
 import "@tanstack/react-start/server-only";
-import { resolve4, resolve6 } from "node:dns/promises";
+import { z } from "zod";
 import { BlockList, isIP } from "node:net";
 
 export class DestinationError extends Error {}
@@ -42,6 +42,45 @@ function publicAddress(address: string) {
         !blocked.check(address, "ipv6");
 }
 
+const dnsAnswer = z.object({
+  Status: z.literal(0),
+  TC: z.literal(false),
+  Answer: z.array(z.object({ type: z.number(), data: z.string() })).optional(),
+});
+
+async function resolveAddresses(
+  host: string,
+  type: "A" | "AAAA",
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ name: host, type });
+  // Both URLs use Cloudflare's resolver. The IP endpoint also works on networks
+  // that intercept DNS for the resolver hostname.
+  for (const resolver of ["cloudflare-dns.com", "1.1.1.1"]) {
+    try {
+      const response = await fetch(`https://${resolver}/dns-query?${query}`, {
+        headers: { Accept: "application/dns-json" },
+        signal,
+        redirect: "manual",
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        continue;
+      }
+      const answer = dnsAnswer.parse(await response.json());
+      // Recursive DNS answers can include intermediate CNAME records.
+      return (answer.Answer ?? [])
+        .filter((record) => record.type === (type === "A" ? 1 : 28))
+        .map((record) => record.data);
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
+  throw new DestinationError(
+    "Iodine couldn’t verify the host’s public address.",
+  );
+}
+
 export async function validateDestination(url: URL, signal: AbortSignal) {
   const host = url.hostname.toLowerCase().replace(/\.$/u, "");
   if (
@@ -61,19 +100,15 @@ export async function validateDestination(url: URL, signal: AbortSignal) {
     );
   }
 
-  const answers = await Promise.allSettled([resolve4(host), resolve6(host)]);
+  const answers = await Promise.all([
+    resolveAddresses(host, "A", signal),
+    resolveAddresses(host, "AAAA", signal),
+  ]);
   signal.throwIfAborted();
-  const addresses = answers.flatMap((answer) => {
-    if (answer.status === "fulfilled") return answer.value;
-    const code = (answer.reason as NodeJS.ErrnoException | undefined)?.code;
-    if (code === "ENODATA" || code === "ENOTFOUND") return [];
-    throw new DestinationError(
-      "Iodine couldn’t verify the page’s public address.",
-    );
-  });
+  const addresses = answers.flat();
   if (!addresses.length || !addresses.every(publicAddress)) {
     throw new DestinationError(
-      "Iodine couldn’t verify the page’s public address.",
+      "Iodine couldn’t verify the host’s public address.",
     );
   }
 }
