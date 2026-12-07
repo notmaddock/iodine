@@ -16,7 +16,7 @@ import { BrainIcon, CircleCheckIcon, LoaderCircleIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 function formatDuration(ms: number) {
-  const totalSeconds = Math.max(1, Math.round(ms / 1000));
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
   if (totalSeconds < 60) return `${totalSeconds}s`;
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;

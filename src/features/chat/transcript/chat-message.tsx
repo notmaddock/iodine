@@ -8,7 +8,6 @@ import { z } from "zod";
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import { MarkdownCode } from "#/features/chat/transcript/markdown-code";
 import { MessageActions } from "#/features/chat/transcript/message-actions";
-import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
 import { Bubble, BubbleContent } from "#/components/ui/bubble";
 import { Message, MessageContent } from "#/components/ui/message";
 import type { ChatThroughput } from "#/features/chat/chat-throughput";
@@ -144,24 +143,19 @@ export function ChatMessage({
   return (
     <Message align={user ? "end" : "start"} className="text-base">
       <MessageContent className="gap-3">
-        {!user && streaming && !steps.length && !text && <ThinkingIndicator />}
-        {!user &&
-          (steps.length > 0 ||
-            duration !== undefined ||
-            (streaming && text && startedAt !== undefined)) && (
-            <WorkTrace
-              steps={steps}
-              streaming={streaming}
-              startedAt={startedAt}
-              duration={duration}
-              thoughtDurations={
-                throughput?.thoughtDurations ??
-                z
-                  .array(z.number())
-                  .safeParse(message.metadata?.thoughtDurations).data
-              }
-            />
-          )}
+        {!user && (streaming || steps.length > 0 || duration !== undefined) && (
+          <WorkTrace
+            steps={steps}
+            streaming={streaming}
+            startedAt={startedAt}
+            duration={duration}
+            thoughtDurations={
+              throughput?.thoughtDurations ??
+              z.array(z.number()).safeParse(message.metadata?.thoughtDurations)
+                .data
+            }
+          />
+        )}
         {user &&
           attachments.data?.map(({ name, type }, index) => (
             <ChatAttachmentCard

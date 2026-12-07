@@ -1,5 +1,5 @@
 import { ChatMessage } from "#/features/chat/transcript/chat-message";
-import { ThinkingIndicator } from "#/features/chat/transcript/thinking-indicator";
+import { WorkTrace } from "#/features/chat/transcript/work-trace";
 import { Message, MessageContent } from "#/components/ui/message";
 import {
   MessageScroller,
@@ -105,7 +105,7 @@ export function ChatTranscript({
               <MessageScrollerItem messageId="pending-assistant">
                 <Message align="start" className="text-base">
                   <MessageContent>
-                    <ThinkingIndicator />
+                    <WorkTrace steps={[]} streaming startedAt={turnStartedAt} />
                   </MessageContent>
                 </Message>
               </MessageScrollerItem>
