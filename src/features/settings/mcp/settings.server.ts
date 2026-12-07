@@ -1,3 +1,4 @@
+import { discovery } from "./discovery-settings";
 import "@tanstack/react-start/server-only";
 import { symmetricEncrypt } from "better-auth/crypto";
 import { env as bindings } from "cloudflare:workers";
@@ -15,6 +16,8 @@ export type ServerRow = {
   tokens: string | null;
   discovery: string | null;
   verifier: string | null;
+  tools_json: string | null;
+  tools_expires: number | null;
 };
 export function credentialKey(user: string, id: ProviderId) {
   return JSON.stringify([env.BETTER_AUTH_SECRET, "mcp", user, id]);
@@ -72,4 +75,13 @@ export async function enabledServers(user: string) {
       Object.hasOwn(catalog, row.id) &&
       (catalog[row.id].mode !== "oauth" || row.tokens),
   );
+}
+
+export async function cacheTools(row: ServerRow, schemas: string | null) {
+  await db
+    .prepare(
+      "UPDATE mcp_servers SET tools_json=?,tools_expires=unixepoch()+? WHERE user_id=? AND id=? AND revision=?",
+    )
+    .bind(schemas, discovery.cacheSeconds, row.user_id, row.id, row.revision)
+    .run();
 }

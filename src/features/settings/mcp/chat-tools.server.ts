@@ -1,11 +1,13 @@
 import { mcpCallDetails } from "./contracts";
+import { discovery } from "./discovery-settings";
 import "@tanstack/react-start/server-only";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { toolDefinition } from "@tanstack/ai";
 import type { MCPToolSource } from "@tanstack/ai";
 import { connection } from "./connection.server";
-import { enabledServers } from "./settings.server";
+import { waitUntil } from "cloudflare:workers";
+import { cacheTools, enabledServers } from "./settings.server";
 import { catalog, providerBrand } from "./catalog";
 import type { ProviderId } from "./catalog";
 
@@ -74,6 +76,9 @@ export async function chatMcpSources(
         .connect(transport, { signal })
         .then(() => client));
     }
+    function updateCache(value: string | null) {
+      waitUntil(cacheTools(server, value).catch(() => {}));
+    }
     async function discoverRemote() {
       const client = await connect();
       const tools: Tool[] = [];
@@ -87,11 +92,18 @@ export async function chatMcpSources(
                 provider.toolNames.includes(tool.name),
               )
             : page.tools;
-        tools.push(...available.slice(0, 256 - tools.length));
+        tools.push(...available.slice(0, discovery.maxTools - tools.length));
         cursor = page.nextCursor;
         if (cursor && seen.has(cursor)) break;
         if (cursor) seen.add(cursor);
-      } while (cursor && tools.length < 256 && seen.size < 32);
+      } while (
+        cursor &&
+        tools.length < discovery.maxTools &&
+        seen.size < discovery.maxPages
+      );
+      const schemas = JSON.stringify(tools);
+      if (new TextEncoder().encode(schemas).length <= discovery.maxCacheBytes)
+        updateCache(schemas);
       return tools;
     }
     return {
@@ -104,16 +116,24 @@ export async function chatMcpSources(
         const tools =
           "tools" in provider
             ? provider.tools
-            : await (discovered ??= discoverRemote());
+            : server.tools_json &&
+                (server.tools_expires ?? 0) * 1000 > Date.now()
+              ? (JSON.parse(server.tools_json) as Tool[])
+              : await (discovered ??= discoverRemote());
         return tools.map((tool, index) =>
           chatTool(
             async (args) => {
-              const client = await connect();
-              return client.callTool(
-                { name: tool.name, arguments: args },
-                undefined,
-                { signal },
-              );
+              try {
+                const client = await connect();
+                return await client.callTool(
+                  { name: tool.name, arguments: args },
+                  undefined,
+                  { signal },
+                );
+              } catch (error) {
+                if (!signal.aborted) updateCache(null);
+                throw error;
+              }
             },
             server.id,
             tool,
