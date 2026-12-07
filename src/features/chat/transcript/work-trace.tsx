@@ -3,8 +3,6 @@ import { TraceStep } from "./trace-step";
 import type { UIMessage } from "@tanstack/ai";
 import { directPageToolName } from "../direct-page";
 import { DirectPageTrace } from "./direct-page-trace";
-import { WebSearchTrace } from "./web-search-trace";
-import { searchToolName } from "#/features/settings/web-search/contracts";
 import {
   Trace,
   TraceCollapsible,
@@ -31,9 +29,7 @@ export function isWorkStep(part: Part): part is Step {
   return (
     (part.type === "thinking" && Boolean(part.content)) ||
     (part.type === "tool-call" &&
-      (part.name === directPageToolName ||
-        part.name === searchToolName ||
-        part.name.startsWith("mcp_")))
+      (part.name === directPageToolName || part.name.startsWith("mcp_")))
   );
 }
 
@@ -116,14 +112,6 @@ export function WorkTrace({
                 </TraceStep>
               );
             }
-            if (part.name === searchToolName)
-              return (
-                <WebSearchTrace
-                  key={part.id}
-                  part={part}
-                  streaming={streaming}
-                />
-              );
             if (part.name === directPageToolName)
               return (
                 <DirectPageTrace
@@ -133,11 +121,7 @@ export function WorkTrace({
                 />
               );
             return (
-              <McpCallTrace
-                key={part.id}
-                part={part}
-                streaming={streaming}
-              />
+              <McpCallTrace key={part.id} part={part} streaming={streaming} />
             );
           })}
         </TraceCollapsibleContent>

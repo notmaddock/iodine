@@ -1,10 +1,6 @@
 import { mcpCallDetails } from "../settings/mcp/contracts";
 import { directPageToolName, directPageTrace } from "./direct-page";
 import {
-  searchOutput,
-  searchToolName,
-} from "#/features/settings/web-search/contracts";
-import {
   attachmentLabel,
   documentAttachment,
   imageAttachment,
@@ -82,8 +78,7 @@ export const transcript = z
               name: z.string().regex(/^mcp_[a-z0-9]{1,24}_\d+_[A-Za-z0-9_-]*$/),
             }),
             savedToolCall.extend({
-              name: z.literal(searchToolName),
-              output: searchOutput.optional().catch(undefined),
+              name: z.literal("web_search"),
             }),
             savedToolCall.extend({
               name: z.literal(directPageToolName),
