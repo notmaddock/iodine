@@ -63,28 +63,32 @@ export function WorkTrace({
     steps.filter((step) => step.type === "thinking").length
       ? thoughtDurations
       : undefined;
+  const summary = (
+    <TraceLine status={streaming ? "running" : undefined}>
+      <TraceIcon>
+        {streaming ? (
+          <LoaderCircleIcon className="motion-safe:animate-spin" />
+        ) : (
+          <CircleCheckIcon />
+        )}
+      </TraceIcon>
+      <TraceTitle className="font-medium text-foreground">
+        {streaming ? "Working" : "Worked"}{" "}
+        <span className="font-normal text-muted-foreground">
+          {elapsed !== undefined
+            ? `for ${formatDuration(elapsed)}`
+            : steps.length
+              ? `${steps.length} ${steps.length === 1 ? "step" : "steps"}`
+              : null}
+        </span>
+      </TraceTitle>
+    </TraceLine>
+  );
+  if (!steps.length) return <Trace>{summary}</Trace>;
   return (
     <Trace>
       <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine status={streaming ? "running" : undefined}>
-            <TraceIcon>
-              {streaming ? (
-                <LoaderCircleIcon className="motion-safe:animate-spin" />
-              ) : (
-                <CircleCheckIcon />
-              )}
-            </TraceIcon>
-            <TraceTitle className="font-medium text-foreground">
-              {streaming ? "Working" : "Worked"}{" "}
-              <span className="font-normal text-muted-foreground">
-                {elapsed !== undefined
-                  ? `for ${formatDuration(elapsed)}`
-                  : `${steps.length} ${steps.length === 1 ? "step" : "steps"}`}
-              </span>
-            </TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
+        <TraceCollapsibleTrigger>{summary}</TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="space-y-3 py-1">
           {steps.map((part, index) => {
             if (part.type === "thinking") {
