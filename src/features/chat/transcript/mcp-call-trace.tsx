@@ -4,7 +4,10 @@ import {
   providerId,
   providerBrand,
 } from "#/features/settings/mcp/catalog";
-import { mcpCallDetails } from "#/features/settings/mcp/contracts";
+import {
+  mcpCallDetails,
+  skippedToolCall,
+} from "#/features/settings/mcp/contracts";
 import { ServerIcon } from "#/features/settings/mcp/server-icon";
 import type { ToolCallPart } from "@tanstack/ai";
 import { TraceStep } from "./trace-step";
@@ -22,6 +25,7 @@ export function McpCallTrace({
   const name = details?.tool ?? part.name.replace(/^mcp_[a-z0-9]+_\d+_/, "");
   const serverName = details?.server ?? (id && catalog[id].name);
   const brand = details?.brand ?? (id ? providerBrand(id) : "");
+  const skipped = skippedToolCall.safeParse(part.resultMetadata).success;
   const failed = part.state === "error" || details?.failed;
   const running = streaming && part.state !== "complete" && !failed;
   const response =
@@ -39,13 +43,15 @@ export function McpCallTrace({
       icon={<ServerIcon brand={brand} />}
       title={
         <>
-          {failed
-            ? "Failed to call"
-            : running
-              ? "Calling"
-              : part.state === "complete"
-                ? "Called"
-                : "Interrupted"}{" "}
+          {skipped
+            ? "Skipped"
+            : failed
+              ? "Failed to call"
+              : running
+                ? "Calling"
+                : part.state === "complete"
+                  ? "Called"
+                  : "Interrupted"}{" "}
           <code>{name}</code>
           {serverName && <> on {serverName}</>}
         </>

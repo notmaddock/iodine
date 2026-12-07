@@ -1,4 +1,4 @@
-import { toolRoundLimits } from "./chat-settings";
+import { maxToolCallsPerTurn, toolRoundLimits } from "./chat-settings";
 import { chatMcpSources } from "#/features/settings/mcp/chat-tools.server";
 import { directPageToolName, directPageUrls } from "./direct-page";
 import { createDirectPageTool } from "./direct-page.server";
@@ -105,6 +105,7 @@ export async function createChatResponse(
   let toolRounds = directUrls.length
     ? toolRoundLimits.directOpening
     : toolRoundLimits.default;
+  let toolCalls = 0;
   let firstModelRequest = true;
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
     const content = parts.filter(
@@ -121,6 +122,7 @@ export async function createChatResponse(
   const stream = chat({
     adapter: mistralText(model.id, env.MISTRAL_API_KEY),
     messages: modelMessages,
+    modelOptions: { parallel_tool_calls: false },
     tools,
     mcp: {
       clients: mcp,
@@ -132,6 +134,16 @@ export async function createChatResponse(
     middleware: [
       {
         name: "tool-rounds",
+        onBeforeToolCall() {
+          if (toolCalls >= maxToolCallsPerTurn) {
+            return {
+              type: "skip",
+              result: finalAnswerInstruction,
+              metadata: { skipped: true },
+            };
+          }
+          toolCalls++;
+        },
         onConfig(ctx, config) {
           if (ctx.phase === "init") {
             const mcpNames = mcp
@@ -148,7 +160,10 @@ export async function createChatResponse(
               ),
             };
           }
-          if (ctx.phase !== "beforeModel" || ctx.iteration !== toolRounds)
+          if (
+            ctx.phase !== "beforeModel" ||
+            (ctx.iteration < toolRounds && toolCalls < maxToolCallsPerTurn)
+          )
             return;
           return {
             tools: [],

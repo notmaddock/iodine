@@ -1,4 +1,4 @@
-import { mcpCallDetails } from "../settings/mcp/contracts";
+import { mcpCallDetails, skippedToolCall } from "../settings/mcp/contracts";
 import { directPageToolName, directPageTrace } from "./direct-page";
 import {
   attachmentLabel,
@@ -74,7 +74,10 @@ export const transcript = z
                 .transform((value) =>
                   value.length > 50000 ? value.slice(0, 50000) + "…" : value,
                 ),
-              resultMetadata: mcpCallDetails.optional().catch(undefined),
+              resultMetadata: z
+                .union([mcpCallDetails, skippedToolCall])
+                .optional()
+                .catch(undefined),
               name: z.string().regex(/^mcp_[a-z0-9]{1,24}_\d+_[A-Za-z0-9_-]*$/),
             }),
             savedToolCall.extend({

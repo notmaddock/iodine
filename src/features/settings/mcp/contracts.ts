@@ -7,3 +7,5 @@ export const mcpCallDetails = z.object({
   response: z.string().max(8200).optional(),
   failed: z.boolean().optional(),
 });
+
+export const skippedToolCall = z.object({ skipped: z.literal(true) });
