@@ -17,6 +17,8 @@ const config = defineConfig(({ command }) => ({
       config: (worker) => {
         // prevent deploy from overwriting this upstream
         if (command === "build") delete worker.vars.GOOGLE_CLIENT_ID;
+        // remote bindings use the workers name for their preview session.
+        if (command === "serve") worker.name += "-dev";
       },
     }),
     devtools(),

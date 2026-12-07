@@ -9,6 +9,13 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRun"] }],
   "d1_databases": [{ "binding": "IODINE_DB" }],
+  "vpc_services": [
+    {
+      "binding": "CANVAS_MCP",
+      "service_id": "01a2525d-f1a2-7881-8b25-7832628ed32f",
+      "remote": true,
+    },
+  ],
   "vars": {
     "BETTER_AUTH_URL": "http://localhost:3000",
     "GOOGLE_CLIENT_ID": "",

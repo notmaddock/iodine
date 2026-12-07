@@ -12,6 +12,7 @@ export function McpSection({ open }: { open: boolean }) {
   const [servers, setServers] =
     useState<Awaited<ReturnType<typeof listServers>>>();
   const [keys, setKeys] = useState<Partial<Record<ProviderId, string>>>({});
+  const [canvasAccessKey, setCanvasAccessKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -53,11 +54,20 @@ export function McpSection({ open }: { open: boolean }) {
         const provider = catalog[id];
         const row = servers.find((server) => server.id === id);
         const token = keys[id]?.trim();
+        const accessKey = id === "canvas" ? canvasAccessKey.trim() : "";
+        const canvas = accessKey && token ? { accessKey, token } : undefined;
         function save(enabled: boolean) {
           return run(async () => {
             await saveServer({
-              data: { id, enabled, token: token || undefined },
+              data: {
+                id,
+                enabled,
+                token:
+                  provider.mode === "bearer" ? token || undefined : undefined,
+                canvas,
+              },
             });
+            if (id === "canvas") setCanvasAccessKey("");
             setKeys((prev) => ({ ...prev, [id]: "" }));
           });
         }
@@ -87,6 +97,31 @@ export function McpSection({ open }: { open: boolean }) {
                 )}
               </>
             )}
+            {provider.mode === "canvas" && (
+              <>
+                <Input
+                  className="w-36"
+                  type="password"
+                  aria-label="X-Canvas-Token"
+                  placeholder="Canvas token"
+                  value={keys[id] ?? ""}
+                  onChange={(e) => setKeys({ ...keys, [id]: e.target.value })}
+                />
+                <Input
+                  className="w-36"
+                  type="password"
+                  aria-label="X-MCP-Access-Key"
+                  placeholder="MCP access key"
+                  value={canvasAccessKey}
+                  onChange={(e) => setCanvasAccessKey(e.target.value)}
+                />
+                {canvas && (
+                  <Button size="sm" onClick={() => void save(true)}>
+                    Save credentials
+                  </Button>
+                )}
+              </>
+            )}
             {provider.mode === "oauth" && !!row?.enabled && (
               <Button
                 variant="outline"
@@ -106,7 +141,8 @@ export function McpSection({ open }: { open: boolean }) {
               checked={!!row?.enabled}
               disabled={
                 busy ||
-                (provider.mode === "bearer" && !row?.hasBearer && !token)
+                (provider.mode === "bearer" && !row?.hasBearer && !token) ||
+                (provider.mode === "canvas" && !row?.hasBearer && !canvas)
               }
               onCheckedChange={(enabled) => void save(enabled)}
             />

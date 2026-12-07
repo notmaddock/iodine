@@ -131,7 +131,10 @@ export function connection(
     authProvider: mode === "oauth" ? provider : undefined,
     async fetch(input, init) {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.protocol !== "https:") throw new Error("HTTPS required.");
+      if (mode === "canvas" && url.href !== endpoint.href)
+        throw new Error("Canvas requests must use the configured endpoint.");
+      if (mode !== "canvas" && url.protocol !== "https:")
+        throw new Error("HTTPS required.");
       const timeout = AbortSignal.any([
         signal,
         AbortSignal.timeout(20000),
@@ -143,7 +146,20 @@ export function connection(
         if (!row.bearer) throw new Error("Missing API key.");
         headers.set("Authorization", "Bearer " + (await decrypt(row.bearer)));
       }
-      const response = await fetch(url, {
+      if (mode === "canvas") {
+        if (!row.bearer) throw new Error("Missing Canvas credentials.");
+        const { accessKey, token } = JSON.parse(await decrypt(row.bearer)) as {
+          accessKey: string;
+          token: string;
+        };
+        headers.set("X-MCP-Access-Key", accessKey);
+        headers.set("X-Canvas-Token", token);
+      }
+      const fetchEndpoint =
+        mode === "canvas"
+          ? bindings.CANVAS_MCP.fetch.bind(bindings.CANVAS_MCP)
+          : fetch;
+      const response = await fetchEndpoint(url, {
         ...init,
         headers,
         signal: timeout,

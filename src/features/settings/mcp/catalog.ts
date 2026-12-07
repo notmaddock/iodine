@@ -17,11 +17,16 @@ const wolframAlpha: Tool = {
 type Provider = {
   name: string;
   url: string;
-  mode: "none" | "oauth" | "bearer";
+  mode: "none" | "oauth" | "bearer" | "canvas";
   tools?: Tool[];
   toolNames?: string[];
 };
 export const catalog = {
+  canvas: {
+    name: "Canvas LMS",
+    url: "http://kernelpanic.internal:8819/mcp",
+    mode: "canvas",
+  },
   github: {
     name: "GitHub",
     url: "https://api.githubcopilot.com/mcp/",

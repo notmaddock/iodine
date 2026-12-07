@@ -41,12 +41,18 @@ export async function save(
   id: ProviderId,
   enabled: boolean,
   token?: string,
+  canvas?: { accessKey: string; token: string },
 ) {
   const mode = catalog[id].mode;
-  const bearer =
-    mode === "bearer" && token
-      ? await symmetricEncrypt({ key: credentialKey(user, id), data: token })
-      : null;
+  const credential =
+    mode === "canvas" && canvas
+      ? JSON.stringify(canvas)
+      : mode === "bearer"
+        ? token
+        : undefined;
+  const bearer = credential
+    ? await symmetricEncrypt({ key: credentialKey(user, id), data: credential })
+    : null;
   const result = await db
     .prepare(
       `INSERT INTO mcp_servers(user_id,id,enabled,bearer,revision)
@@ -60,10 +66,15 @@ export async function save(
       Number(enabled),
       bearer,
       crypto.randomUUID(),
-      Number(enabled && mode === "bearer"),
+      Number(enabled && (mode === "bearer" || mode === "canvas")),
     )
     .run();
-  if (!result.meta.changes) throw new Error("Enter an API key first.");
+  if (!result.meta.changes)
+    throw new Error(
+      mode === "canvas"
+        ? "Enter the MCP access key and Canvas token."
+        : "Enter an API key first.",
+    );
 }
 export async function enabledServers(user: string) {
   const { results } = await db

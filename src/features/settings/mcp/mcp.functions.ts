@@ -15,22 +15,23 @@ async function user() {
 export const listServers = createServerFn({ method: "GET" }).handler(async () =>
   list(await user()),
 );
+const credential = z
+  .string()
+  .trim()
+  .min(1)
+  .max(8192)
+  .regex(/^[!-~]+$/);
 export const saveServer = createServerFn({ method: "POST" })
   .validator(
     z.object({
       id: providerId,
       enabled: z.boolean(),
-      token: z
-        .string()
-        .trim()
-        .min(1)
-        .max(8192)
-        .regex(/^[!-~]+$/)
-        .optional(),
+      token: credential.optional(),
+      canvas: z.object({ accessKey: credential, token: credential }).optional(),
     }),
   )
   .handler(async ({ data }) =>
-    save(await user(), data.id, data.enabled, data.token),
+    save(await user(), data.id, data.enabled, data.token, data.canvas),
   );
 export const connectServer = createServerFn({ method: "POST" })
   .validator(providerId)
