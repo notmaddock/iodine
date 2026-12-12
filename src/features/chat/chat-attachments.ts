@@ -43,6 +43,10 @@ export function supportsAttachment(
   return model.input.some((input) => input === type);
 }
 
-export function attachmentDataUrl({ source }: ChatAttachment) {
+export function attachmentPreview(
+  type: ChatAttachment["type"],
+  source: { mimeType?: string; value: string },
+) {
+  if (type !== "image") return undefined;
   return `data:${source.mimeType};base64,${source.value}`;
 }

@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { attachmentDataUrl } from "#/features/chat/chat-attachments";
+import { attachmentPreview } from "#/features/chat/chat-attachments";
 import type { ChatAttachment } from "#/features/chat/chat-attachments";
 import { ModelSelector } from "#/features/chat/composer/model-selector";
 import {
@@ -131,11 +131,7 @@ export function ChatComposer({
               <ChatAttachmentCard
                 key={index}
                 name={attachment.metadata.name}
-                image={
-                  attachment.type === "image"
-                    ? attachmentDataUrl(attachment)
-                    : undefined
-                }
+                image={attachmentPreview(attachment.type, attachment.source)}
                 onRemove={() => removeAttachment(index)}
               />
             ))}

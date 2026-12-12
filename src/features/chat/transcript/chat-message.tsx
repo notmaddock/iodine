@@ -1,5 +1,8 @@
 import { WorkTrace, isWorkStep } from "./work-trace";
-import { attachmentLabel } from "#/features/chat/chat-attachments";
+import {
+  attachmentLabel,
+  attachmentPreview,
+} from "#/features/chat/chat-attachments";
 import { Button } from "#/components/ui/button";
 import { Textarea } from "#/components/ui/textarea";
 import type { VersionNavigation } from "#/features/chat/chat-turn-versions";
@@ -183,11 +186,7 @@ export function ChatMessage({
               <ChatAttachmentCard
                 key={index}
                 name={name}
-                image={
-                  part.type === "image"
-                    ? `data:${part.source.mimeType};base64,${part.source.value}`
-                    : undefined
-                }
+                image={attachmentPreview(part.type, part.source)}
               />
             );
           }

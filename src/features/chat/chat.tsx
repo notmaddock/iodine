@@ -1,6 +1,6 @@
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import {
-  attachmentDataUrl,
+  attachmentPreview,
   supportsAttachment,
 } from "#/features/chat/chat-attachments";
 import type { ChatAttachment } from "#/features/chat/chat-attachments";
@@ -248,11 +248,7 @@ export function Chat({
             <ChatAttachmentCard
               key={index}
               name={attachment.metadata.name}
-              image={
-                attachment.type === "image"
-                  ? attachmentDataUrl(attachment)
-                  : undefined
-              }
+              image={attachmentPreview(attachment.type, attachment.source)}
             />
           ))}
           {draft.trim() && (
