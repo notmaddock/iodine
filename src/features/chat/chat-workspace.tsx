@@ -1,4 +1,5 @@
 import {
+  deleteAllChats,
   deleteChat,
   renameChat,
   setChatPinned,
@@ -207,6 +208,23 @@ export function ChatWorkspace({
     });
   }
 
+  async function deleteAllSavedChats() {
+    if (!auth.user || busy || pending || opening || historyStatus !== "ready") {
+      throw new Error("Chat history unavailable.");
+    }
+    if (!(await deleteAllChats({ data: { userId: auth.user.id } }))) {
+      throw new Error("Chat history unavailable.");
+    }
+
+    setDeletedIds(new Set(summariesById.keys()));
+    setSavedSummaries([]);
+    setSavedDraft(undefined);
+    if (navigationId) await router.navigate({ to: "/", replace: true });
+    router.clearCache({
+      filter: (match) => match.routeId === "/_workspace/c/$chatId",
+    });
+  }
+
   return (
     <>
       <ChatSidebar
@@ -219,6 +237,7 @@ export function ChatWorkspace({
         onRename={renameSavedChat}
         onPin={pinSavedChat}
         onDelete={deleteSavedChat}
+        onDeleteAll={opening ? undefined : deleteAllSavedChats}
         busy={busy}
         onNewChat={() => {
           setDraft("");

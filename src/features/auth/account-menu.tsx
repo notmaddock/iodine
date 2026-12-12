@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import type { ChatManagement } from "#/features/settings/chats-section";
 import { SettingsDialog } from "#/features/settings/settings-dialog";
 import { useState } from "react";
 import type { AuthUser } from "#/features/auth/use-auth";
@@ -24,10 +25,12 @@ function getInitials(name: string, email: string) {
 
 export function AccountMenu({
   user,
+  chats,
   isPending,
   onSignOut,
 }: {
   user: AuthUser;
+  chats: ChatManagement;
   isPending: boolean;
   onSignOut: () => void;
 }) {
@@ -96,6 +99,7 @@ export function AccountMenu({
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         userId={user.id}
+        chats={chats}
       />
     </>
   );

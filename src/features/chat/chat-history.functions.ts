@@ -158,6 +158,17 @@ export const deleteChat = createServerFn({ method: "POST" })
     return true;
   });
 
+export const deleteAllChats = createServerFn({ method: "POST" })
+  .validator(chatOwner)
+  .handler(async ({ data: { userId } }) => {
+    if (!(await isCurrentUser(userId))) return false;
+
+    await env.IODINE_DB.prepare("DELETE FROM chat WHERE user_id = ?")
+      .bind(userId)
+      .run();
+    return true;
+  });
+
 export const setChatPinned = createServerFn({ method: "POST" })
   .validator(pinChatInput)
   .handler(async ({ data: { id, userId, pinned } }) => {

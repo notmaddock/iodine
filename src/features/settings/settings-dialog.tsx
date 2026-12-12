@@ -9,6 +9,7 @@ import {
 } from "#/components/ui/dialog";
 import {
   GlobeIcon,
+  MessagesSquareIcon,
   PaletteIcon,
   PlugIcon,
   PanelsTopLeftIcon,
@@ -20,12 +21,21 @@ import { AccountSection } from "./account-section";
 import { useAccountSettings } from "./use-account-settings";
 import { McpSection } from "./mcp/mcp-section";
 
+import { ChatsSection } from "./chats-section";
+import type { ChatManagement } from "./chats-section";
+
 const sections = [
   {
     id: "appearance",
     label: "Appearance",
     icon: PaletteIcon,
     Panel: AppearanceSection,
+  },
+  {
+    id: "chats",
+    label: "Chats",
+    icon: MessagesSquareIcon,
+    Panel: ChatsSection,
   },
   {
     id: "direct-opening",
@@ -51,10 +61,12 @@ export function SettingsDialog({
   open,
   onOpenChange,
   userId,
+  chats,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   userId: string;
+  chats: ChatManagement;
 }) {
   const [section, setSection] =
     useState<(typeof sections)[number]["id"]>("appearance");
@@ -71,7 +83,7 @@ export function SettingsDialog({
         <DialogHeader className="flex-row items-center justify-between gap-4 border-b px-5 py-3 sm:px-6">
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription className="sr-only">
-            Manage appearance and chat tools.
+            Manage appearance, chat history, and tools.
           </DialogDescription>
           <DialogClose
             render={
@@ -122,7 +134,7 @@ export function SettingsDialog({
                     </h2>
                   )}
                   {"Panel" in item ? (
-                    <item.Panel key={userId} open={active} />
+                    <item.Panel key={userId} open={active} chats={chats} />
                   ) : (
                     <AccountSection
                       key={userId}

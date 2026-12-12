@@ -47,6 +47,7 @@ export function ChatSidebar({
   onRename,
   onPin,
   onDelete,
+  onDeleteAll,
   busy,
   onNewChat,
 }: {
@@ -59,6 +60,7 @@ export function ChatSidebar({
   onPin: (id: string, pinned: boolean) => Promise<void>;
   onRename: (id: string, title: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onDeleteAll?: () => Promise<void>;
   busy: boolean;
   onNewChat: () => void;
 }) {
@@ -206,6 +208,12 @@ export function ChatSidebar({
         {auth.isSignedIn && auth.user ? (
           <AccountMenu
             user={auth.user}
+            chats={{
+              status: historyStatus,
+              total: history.length - (unsavedId ? 1 : 0),
+              pinned: pinned.length,
+              onDeleteAll: busy || unsavedId ? undefined : onDeleteAll,
+            }}
             isPending={auth.isPending}
             onSignOut={auth.signOut}
           />
