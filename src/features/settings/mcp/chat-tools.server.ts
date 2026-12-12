@@ -1,3 +1,5 @@
+import { allowsProvider } from "#/features/chat/agents";
+import type { McpPolicy } from "#/features/chat/agents";
 import { mcpCallDetails } from "./contracts";
 import { discovery } from "./discovery-settings";
 import "@tanstack/react-start/server-only";
@@ -61,8 +63,12 @@ function chatTool(
 export async function chatMcpSources(
   user: string,
   signal: AbortSignal,
+  policy?: McpPolicy,
 ): Promise<ToolSource[]> {
-  const servers = await enabledServers(user);
+  if (policy?.allow?.length === 0) return [];
+  const servers = (await enabledServers(user)).filter(({ id }) =>
+    allowsProvider(policy, id),
+  );
   return servers.map((server) => {
     let conn: ReturnType<typeof connection> | undefined;
     const prefix = `mcp_${server.id}_`;

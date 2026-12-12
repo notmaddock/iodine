@@ -1,3 +1,4 @@
+import { agents } from "./agents";
 import { maxToolCallsPerTurn, toolRoundLimits } from "./chat-settings";
 import { chatMcpSources } from "#/features/settings/mcp/chat-tools.server";
 import { directPageToolName, directPageUrls } from "./direct-page";
@@ -35,6 +36,7 @@ const chatRequest = z.object({
   threadId: chatId,
   runId: z.string().min(1),
   options: z.object({
+    agent: z.literal(agents.map(({ id }) => id)).optional(),
     model: z.string(),
     effort: z.string(),
     requestTitle: z.boolean().optional(),
@@ -57,6 +59,8 @@ export async function createChatResponse(
     return new Response("Invalid chat request.", { status: 400 });
   }
   const { messages, threadId, runId, options } = parsed.data;
+  const agent = agents.find(({ id }) => id === options.agent);
+  const finish = agent?.finish ?? finalAnswerInstruction;
   const model = chatModels.find(({ id }) => id === options.model);
   const effort = model?.efforts.find((value) => value === options.effort);
   if (!model || !effort) {
@@ -88,11 +92,13 @@ export async function createChatResponse(
   const signal = AbortSignal.any([request.signal, abortController.signal]);
   const [preferences, mcp] = await Promise.all([
     readPreferences(userId),
-    chatMcpSources(userId, signal),
+    chatMcpSources(userId, signal, agent?.mcp),
   ]);
   const latest = messages.at(-1);
   const directUrls =
-    preferences.directOpening && latest?.role === "user"
+    preferences.directOpening &&
+    (agent?.directOpening ?? true) &&
+    latest?.role === "user"
       ? directPageUrls(
           latest.parts
             .flatMap((part) => (part.type === "text" ? [part.content] : []))
@@ -106,11 +112,14 @@ export async function createChatResponse(
     ? toolRoundLimits.directOpening
     : toolRoundLimits.default;
   let toolCalls = 0;
+  let requireSource = false;
   let firstModelRequest = true;
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
-    const content = parts.filter(
-      (part) => part.type !== "tool-call" && part.type !== "tool-result",
-    );
+    const content = parts
+      .filter(
+        (part) => part.type !== "tool-call" && part.type !== "tool-result",
+      )
+      .filter((part) => !agent?.requireSource || part.type === "text");
     if (metadata?.attachments?.length) {
       content.push({
         type: "text",
@@ -138,7 +147,7 @@ export async function createChatResponse(
           if (toolCalls >= maxToolCallsPerTurn) {
             return {
               type: "skip",
-              result: finalAnswerInstruction,
+              result: finish,
               metadata: { skipped: true },
             };
           }
@@ -152,11 +161,22 @@ export async function createChatResponse(
               )
               .map(({ name }) => name);
             if (mcpNames.length) toolRounds = toolRoundLimits.mcp;
+            requireSource = Boolean(agent?.requireSource && mcpNames.length);
             return {
+              ...(agent?.requireSource &&
+                !requireSource && {
+                  messages: [
+                    {
+                      role: "user" as const,
+                      content: "No source tools are available.",
+                    },
+                  ],
+                }),
               systemPrompts: getChatSystemPrompts(
                 preferences.generativeUi,
                 directUrls.length > 0,
                 mcpNames,
+                agent,
               ),
             };
           }
@@ -167,7 +187,7 @@ export async function createChatResponse(
             return;
           return {
             tools: [],
-            systemPrompts: [...config.systemPrompts, finalAnswerInstruction],
+            systemPrompts: [...config.systemPrompts, finish],
           };
         },
       },
@@ -177,6 +197,7 @@ export async function createChatResponse(
     abortController,
     wrapFetch: (next) => (input, init) => {
       const body: object = JSON.parse(init?.body as string);
+      const useSourceFirst = firstModelRequest && requireSource;
       const openPagesFirst = firstModelRequest && directUrls.length > 0;
       firstModelRequest = false;
       return next(input, {
@@ -185,6 +206,7 @@ export async function createChatResponse(
         body: JSON.stringify({
           ...body,
           reasoning_effort: effort,
+          ...(useSourceFirst && { tool_choice: "required" }),
           ...(openPagesFirst && {
             tool_choice: {
               type: "function",
