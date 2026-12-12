@@ -9,7 +9,6 @@ import {
 } from "#/components/ui/dialog";
 import {
   GlobeIcon,
-  LoaderCircleIcon,
   PaletteIcon,
   PlugIcon,
   PanelsTopLeftIcon,
@@ -17,10 +16,8 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { AppearanceSection } from "./appearance/appearance-section";
-import { GenerativeUiSection } from "./generative-ui/generative-ui-section";
+import { AccountSection } from "./account-section";
 import { useAccountSettings } from "./use-account-settings";
-import { DirectOpeningSection } from "./direct-opening-section";
-
 import { McpSection } from "./mcp/mcp-section";
 
 const sections = [
@@ -29,28 +26,24 @@ const sections = [
     label: "Appearance",
     icon: PaletteIcon,
     Panel: AppearanceSection,
-    needsAccountSettings: false,
   },
   {
     id: "direct-opening",
     label: "Opening links",
     icon: GlobeIcon,
-    Panel: DirectOpeningSection,
-    needsAccountSettings: true,
+    setting: "directOpening",
   },
   {
     id: "mcp",
     label: "MCP",
     icon: PlugIcon,
     Panel: McpSection,
-    needsAccountSettings: false,
   },
   {
     id: "generative-ui",
     label: "Generative UI",
     icon: PanelsTopLeftIcon,
-    Panel: GenerativeUiSection,
-    needsAccountSettings: true,
+    setting: "generativeUi",
   },
 ] as const;
 
@@ -109,8 +102,10 @@ export function SettingsDialog({
             ))}
           </nav>
           <div className="min-h-0 overflow-y-auto p-5 sm:p-7">
-            {sections.map(
-              ({ id: value, label, Panel, needsAccountSettings }) => (
+            {sections.map((item) => {
+              const { id: value, label } = item;
+              const active = open && section === value;
+              return (
                 <section
                   key={value}
                   id={id + value}
@@ -118,43 +113,27 @@ export function SettingsDialog({
                   hidden={section !== value}
                   className="h-full"
                 >
-                  {needsAccountSettings && !account.settings ? (
-                    <div className="grid h-full min-h-32 place-items-center">
-                      {account.loadFailed ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={account.retryLoad}
-                        >
-                          Retry
-                        </Button>
-                      ) : (
-                        <div role="status" aria-label="Loading settings">
-                          <LoaderCircleIcon
-                            aria-hidden="true"
-                            className="size-5 text-muted-foreground motion-safe:animate-spin"
-                          />
-                        </div>
-                      )}
-                    </div>
+                  {("Panel" in item || account.settings) && (
+                    <h2
+                      id={id + value + "-heading"}
+                      className="mb-5 text-lg font-semibold"
+                    >
+                      {label}
+                    </h2>
+                  )}
+                  {"Panel" in item ? (
+                    <item.Panel key={userId} open={active} />
                   ) : (
-                    <>
-                      <h2
-                        id={id + value + "-heading"}
-                        className="mb-5 text-lg font-semibold"
-                      >
-                        {label}
-                      </h2>
-                      <Panel
-                        key={userId}
-                        account={account}
-                        open={open && section === value}
-                      />
-                    </>
+                    <AccountSection
+                      key={userId}
+                      account={account}
+                      setting={item.setting}
+                      open={active}
+                    />
                   )}
                 </section>
-              ),
-            )}
+              );
+            })}
           </div>
         </div>
       </DialogContent>
