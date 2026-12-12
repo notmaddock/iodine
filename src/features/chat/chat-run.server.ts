@@ -13,7 +13,7 @@ import {
   imageLimit,
   supportsAttachment,
 } from "#/features/chat/chat-attachments";
-import { chatId, transcript } from "#/features/chat/chat-history";
+import { agentId, chatId, transcript } from "#/features/chat/chat-history";
 import { chatModels } from "#/features/chat/chat-models";
 import { withChatTitle } from "#/features/chat/chat-title.server";
 import {
@@ -36,7 +36,7 @@ const chatRequest = z.object({
   threadId: chatId,
   runId: z.string().min(1),
   options: z.object({
-    agent: z.literal(agents.map(({ id }) => id)).optional(),
+    agent: agentId.optional(),
     model: z.string(),
     effort: z.string(),
     requestTitle: z.boolean().optional(),
@@ -90,10 +90,18 @@ export async function createChatResponse(
 
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
-  const [preferences, mcp] = await Promise.all([
+  const [preferences, mcp, saved] = await Promise.all([
     readPreferences(userId),
     chatMcpSources(userId, signal, agent?.mcp),
+    env.IODINE_DB.prepare(
+      "SELECT json_extract(messages, '$.agent') AS agent FROM chat WHERE user_id = ? AND id = ?",
+    )
+      .bind(userId, threadId)
+      .first<{ agent: string | null }>(),
   ]);
+  if (saved && saved.agent !== (options.agent ?? null)) {
+    return new Response("Start a new chat to change agents.", { status: 409 });
+  }
   const latest = messages.at(-1);
   const directUrls =
     preferences.directOpening &&

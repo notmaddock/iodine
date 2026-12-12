@@ -1,3 +1,4 @@
+import { agents } from "./agents";
 import { mcpCallDetails, skippedToolCall } from "../settings/mcp/contracts";
 import { directPageToolName, directPageTrace } from "./direct-page";
 import {
@@ -132,7 +133,9 @@ export const savedTurnVersions = z
   })
   .refine(({ index, alternatives }) => index <= alternatives.length);
 
+export const agentId = z.literal(agents.map(({ id }) => id));
 export const savedChatContent = z.object({
+  agent: agentId.optional(),
   messages: savedTranscript,
   versions: savedTurnVersions.optional(),
 });
@@ -145,9 +148,7 @@ export const saveChatInput = chatOwner.extend({
   ...savedChatContent.shape,
 });
 
-export interface SavedChat {
+export interface SavedChat extends z.output<typeof savedChatContent> {
   id: string;
-  messages: z.output<typeof savedTranscript>;
   revision: string;
-  versions?: z.output<typeof savedTurnVersions>;
 }

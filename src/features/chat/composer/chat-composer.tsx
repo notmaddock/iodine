@@ -139,12 +139,9 @@ export function ChatComposer({
             Drop files to attach
           </div>
         )}
-        {selected && (
+        {sourcesOnly && attachments.length > 0 && (
           <div className="px-4 pt-3 text-xs font-medium text-muted-foreground">
-            {selected.name}
-            {sourcesOnly &&
-              attachments.length > 0 &&
-              " · Remove attachments to use this agent"}
+            Remove attachments to use this agent
           </div>
         )}
         {attachments.length > 0 && (
@@ -185,7 +182,10 @@ export function ChatComposer({
           }}
           className="max-h-40 min-h-0 px-4 py-3 text-base md:text-base"
         />
-        <InputGroupAddon align="block-end" className="gap-1.5 px-3">
+        <InputGroupAddon
+          align="block-end"
+          className="@container gap-1.5 px-3 max-[360px]:gap-1"
+        >
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -225,6 +225,7 @@ export function ChatComposer({
             isEmpty={isEmpty}
           />
           <ModelSelector
+            compact={!!agent}
             model={model}
             effortIndex={effortIndex}
             onModelChange={(next) => {

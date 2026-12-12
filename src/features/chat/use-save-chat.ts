@@ -1,3 +1,4 @@
+import type { AgentId } from "./agents";
 import { saveChat } from "#/features/chat/chat-history.functions";
 import { savedChatContent } from "#/features/chat/chat-history";
 import type { ChatThroughput } from "./chat-throughput";
@@ -8,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export function useSaveChat({
+  agent,
   threadId,
   userId,
   initialRevision,
@@ -19,6 +21,7 @@ export function useSaveChat({
   onSaved,
   onSaveFailed,
 }: {
+  agent?: AgentId;
   threadId: string;
   userId?: string;
   initialRevision: string | null;
@@ -32,7 +35,9 @@ export function useSaveChat({
 }) {
   const previousRevision = useRef(initialRevision);
   const [initialTranscript] = useState(() =>
-    JSON.stringify(savedChatContent.safeParse({ messages, versions }).data),
+    JSON.stringify(
+      savedChatContent.safeParse({ agent, messages, versions }).data,
+    ),
   );
   const savedTranscript = useRef(initialTranscript);
   const pendingSave = useRef<{ transcript: string; revision: string }>(null);
@@ -43,7 +48,7 @@ export function useSaveChat({
   useEffect(() => {
     if (!userId || isLoading || messages.length === 0) return;
     const owner = userId;
-    const parsed = savedChatContent.safeParse({ messages, versions });
+    const parsed = savedChatContent.safeParse({ agent, messages, versions });
     if (parsed.success) {
       for (const turn of [
         parsed.data.messages,
@@ -139,6 +144,7 @@ export function useSaveChat({
       current = false;
     };
   }, [
+    agent,
     isLoading,
     messages,
     onSaved,

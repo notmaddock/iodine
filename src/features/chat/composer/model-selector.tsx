@@ -9,7 +9,12 @@ import { Slider } from "#/components/ui/slider";
 import { chatModels, effortLabels } from "#/features/chat/chat-models";
 import type { ChatModel } from "#/features/chat/chat-models";
 import { cn } from "#/lib/utils";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  SlidersHorizontal,
+} from "lucide-react";
 import { useState } from "react";
 
 type View = "slider" | "models";
@@ -19,11 +24,13 @@ const sortedModels = [...chatModels].sort((a, b) =>
 );
 
 export function ModelSelector({
+  compact,
   model,
   effortIndex,
   onModelChange,
   onEffortChange,
 }: {
+  compact: boolean;
   model: ChatModel;
   effortIndex: number;
   onModelChange: (model: ChatModel) => void;
@@ -50,12 +57,26 @@ export function ModelSelector({
             variant="ghost"
             size="default"
             aria-label={`Model: ${model.label}, reasoning effort: ${effortLabel}`}
-            className="min-w-0 shrink cursor-default rounded-full px-3.5 font-normal"
+            className={cn(
+              "min-w-0 shrink cursor-default rounded-full px-3.5 font-normal",
+              compact && "@max-md:size-8 @max-md:shrink-0 @max-md:px-0",
+            )}
           >
-            <span className="truncate font-medium text-foreground">
+            {compact && <SlidersHorizontal className="@md:hidden" />}
+            <span
+              className={cn(
+                "truncate font-medium text-foreground",
+                compact && "@max-md:hidden",
+              )}
+            >
               {model.label}
             </span>
-            <span className="shrink-0 text-muted-foreground max-sm:hidden">
+            <span
+              className={cn(
+                "shrink-0 text-muted-foreground max-sm:hidden",
+                compact && "@max-md:hidden",
+              )}
+            >
               {effortLabel}
             </span>
           </Button>

@@ -58,7 +58,7 @@ export function Chat({
   opening: boolean;
 }) {
   const [title, setTitle] = useState<string>();
-  const [agent, setAgent] = useState<AgentId>();
+  const [agent, setAgent] = useState<AgentId | undefined>(savedChat?.agent);
   const [model, setModel] = useState<ChatModel>(chatModels[0]);
   const [effortIndex, setEffortIndex] = useState(0);
   const effort = model.efforts[effortIndex];
@@ -137,6 +137,7 @@ export function Chat({
     });
 
   const { saving, saveFailed } = useSaveChat({
+    agent,
     threadId,
     userId: auth.user?.id,
     throughputByMessage,

@@ -68,6 +68,7 @@ export const saveChat = createServerFn({ method: "POST" })
         userId,
         revision,
         previousRevision,
+        agent,
         messages,
         versions,
         title,
@@ -89,7 +90,7 @@ export const saveChat = createServerFn({ method: "POST" })
       if (!fallbackTitle) return { status: "invalid" } as const;
 
       const serialized = JSON.stringify(
-        versions ? { messages, versions } : messages,
+        agent || versions ? { agent, messages, versions } : messages,
       );
       if (new TextEncoder().encode(serialized).byteLength > 1_900_000) {
         return { status: "too-large" } as const;
@@ -104,7 +105,8 @@ export const saveChat = createServerFn({ method: "POST" })
          revision = excluded.revision,
          updated_at = CASE WHEN chat.revision = excluded.revision
                            THEN chat.updated_at ELSE excluded.updated_at END
-       WHERE (chat.revision = ? AND chat.revision <> excluded.revision)
+       WHERE (chat.revision = ? AND chat.revision <> excluded.revision
+              AND json_extract(chat.messages, '$.agent') IS json_extract(excluded.messages, '$.agent'))
           OR (chat.revision = excluded.revision AND chat.messages = excluded.messages)
        RETURNING id, title, updated_at AS updatedAt, pinned_at AS pinnedAt`,
       )
