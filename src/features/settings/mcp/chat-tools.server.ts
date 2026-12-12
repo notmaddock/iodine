@@ -21,6 +21,7 @@ function chatTool(
   tool: Tool,
   index: number,
   prefix: string,
+  indexSource?: (text: string) => string,
 ) {
   const slug = tool.name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40);
   const details = {
@@ -57,6 +58,15 @@ function chatTool(
       response: body.length > 8192 ? body.slice(0, 8192) + "…" : body,
       failed: result.isError === true,
     });
+    if (indexSource) {
+      if (result.isError) return "Tool failed. No source passages available.";
+      return indexSource(
+        text ||
+          (result.structuredContent
+            ? JSON.stringify(result.structuredContent)
+            : ""),
+      );
+    }
     return JSON.stringify(result).slice(0, 50000);
   });
 }
@@ -64,6 +74,7 @@ export async function chatMcpSources(
   user: string,
   signal: AbortSignal,
   policy?: McpPolicy,
+  indexSource?: (text: string) => string,
 ): Promise<ToolSource[]> {
   if (policy?.allow?.length === 0) return [];
   const servers = (await enabledServers(user)).filter(({ id }) =>
@@ -145,6 +156,7 @@ export async function chatMcpSources(
             tool,
             index,
             prefix,
+            indexSource,
           ),
         );
       },

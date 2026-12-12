@@ -1,3 +1,4 @@
+import { createSourceReply } from "./source-reply.server";
 import { agents } from "./agents";
 import { maxToolCallsPerTurn, toolRoundLimits } from "./chat-settings";
 import { chatMcpSources } from "#/features/settings/mcp/chat-tools.server";
@@ -90,9 +91,10 @@ export async function createChatResponse(
 
   const abortController = new AbortController();
   const signal = AbortSignal.any([request.signal, abortController.signal]);
+  const sourceReply = agent?.requireSource ? createSourceReply() : undefined;
   const [preferences, mcp, saved] = await Promise.all([
     readPreferences(userId),
-    chatMcpSources(userId, signal, agent?.mcp),
+    chatMcpSources(userId, signal, agent?.mcp, sourceReply?.indexSource),
     env.IODINE_DB.prepare(
       "SELECT json_extract(messages, '$.agent') AS agent FROM chat WHERE user_id = ? AND id = ?",
     )
@@ -120,7 +122,6 @@ export async function createChatResponse(
     ? toolRoundLimits.directOpening
     : toolRoundLimits.default;
   let toolCalls = 0;
-  let requireSource = false;
   let firstModelRequest = true;
   const modelMessages = messages.flatMap(({ metadata, parts, ...message }) => {
     const content = parts
@@ -169,17 +170,7 @@ export async function createChatResponse(
               )
               .map(({ name }) => name);
             if (mcpNames.length) toolRounds = toolRoundLimits.mcp;
-            requireSource = Boolean(agent?.requireSource && mcpNames.length);
             return {
-              ...(agent?.requireSource &&
-                !requireSource && {
-                  messages: [
-                    {
-                      role: "user" as const,
-                      content: "No source tools are available.",
-                    },
-                  ],
-                }),
               systemPrompts: getChatSystemPrompts(
                 preferences.generativeUi,
                 directUrls.length > 0,
@@ -205,7 +196,6 @@ export async function createChatResponse(
     abortController,
     wrapFetch: (next) => (input, init) => {
       const body: object = JSON.parse(init?.body as string);
-      const useSourceFirst = firstModelRequest && requireSource;
       const openPagesFirst = firstModelRequest && directUrls.length > 0;
       firstModelRequest = false;
       return next(input, {
@@ -214,7 +204,6 @@ export async function createChatResponse(
         body: JSON.stringify({
           ...body,
           reasoning_effort: effort,
-          ...(useSourceFirst && { tool_choice: "required" }),
           ...(openPagesFirst && {
             tool_choice: {
               type: "function",
@@ -230,10 +219,11 @@ export async function createChatResponse(
     ?.parts.flatMap((part) => (part.type === "text" ? [part.content] : []))
     .join(" ")
     .trim();
+  const reply = sourceReply ? sourceReply.filter(stream) : stream;
   const responseStream =
     options.requestTitle && prompt
-      ? withChatTitle(stream, prompt, signal)
-      : stream;
+      ? withChatTitle(reply, prompt, signal)
+      : reply;
   return toServerSentEventsResponse(responseStream, {
     abortController,
     headers: { "Cache-Control": "private, no-store" },

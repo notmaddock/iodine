@@ -54,6 +54,7 @@ export function getChatSystemPrompts(
   mcpNames: string[] = [],
   agent?: Agent,
 ) {
+  if (agent?.requireSource) return [agent.instructions];
   return [
     ...(agent ? [agent.instructions] : assistantInstructions),
     ...(mcpNames.length
