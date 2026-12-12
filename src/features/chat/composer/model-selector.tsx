@@ -50,10 +50,14 @@ export function ModelSelector({
             variant="ghost"
             size="default"
             aria-label={`Model: ${model.label}, reasoning effort: ${effortLabel}`}
-            className="cursor-default rounded-full px-3.5 font-normal"
+            className="min-w-0 shrink cursor-default rounded-full px-3.5 font-normal"
           >
-            <span className="font-medium text-foreground">{model.label}</span>
-            <span className="text-muted-foreground">{effortLabel}</span>
+            <span className="truncate font-medium text-foreground">
+              {model.label}
+            </span>
+            <span className="shrink-0 text-muted-foreground max-sm:hidden">
+              {effortLabel}
+            </span>
           </Button>
         }
       />

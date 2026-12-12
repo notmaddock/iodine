@@ -1,3 +1,6 @@
+import { agents } from "../agents";
+import { AgentSelector } from "./agent-selector";
+import type { AgentSelection } from "./agent-selector";
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import {
   DropdownMenu,
@@ -22,6 +25,8 @@ import { useChatAttachments } from "#/features/chat/composer/use-chat-attachment
 import type { HistoryAttachment } from "#/features/chat/composer/use-chat-attachments";
 
 export function ChatComposer({
+  agent,
+  onAgentChange,
   draft,
   setDraft,
   isEmpty,
@@ -35,7 +40,7 @@ export function ChatComposer({
   onEffortChange,
   onSend,
   stop,
-}: {
+}: AgentSelection & {
   draft: string;
   setDraft: (draft: string) => void;
   isEmpty: boolean;
@@ -50,6 +55,8 @@ export function ChatComposer({
   onSend: (prompt: string, attachments: ChatAttachment[]) => void;
   stop: () => void;
 }) {
+  const selected = agents.find(({ id }) => id === agent);
+  const sourcesOnly = selected?.requireSource ?? false;
   const effort = model.efforts[effortIndex];
   const prompt = draft.trim();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -64,10 +71,17 @@ export function ChatComposer({
     isReading,
     clearAttachments,
     removeAttachment,
-  } = useChatAttachments(model, historyAttachments, disabled || isLoading);
+  } = useChatAttachments(
+    model,
+    historyAttachments,
+    sourcesOnly || disabled || isLoading,
+  );
   const canSend =
-    Boolean(prompt || attachments.length) && !reading && !disabled;
-  const canAttach = !disabled && !isLoading && !reading;
+    !(sourcesOnly && attachments.length) &&
+    Boolean(prompt || attachments.length) &&
+    !reading &&
+    !disabled;
+  const canAttach = !sourcesOnly && !disabled && !isLoading && !reading;
 
   return (
     <form
@@ -125,6 +139,14 @@ export function ChatComposer({
             Drop files to attach
           </div>
         )}
+        {selected && (
+          <div className="px-4 pt-3 text-xs font-medium text-muted-foreground">
+            {selected.name}
+            {sourcesOnly &&
+              attachments.length > 0 &&
+              " · Remove attachments to use this agent"}
+          </div>
+        )}
         {attachments.length > 0 && (
           <div className="flex max-h-32 w-full flex-wrap gap-2 overflow-y-auto px-3 pt-3">
             {attachments.map((attachment, index) => (
@@ -169,7 +191,7 @@ export function ChatComposer({
               render={
                 <InputGroupButton
                   size="icon-sm"
-                  className="mr-auto rounded-full bg-muted text-foreground"
+                  className="rounded-full bg-muted text-foreground"
                   aria-label="Add attachments"
                   disabled={!canAttach}
                 >
@@ -197,6 +219,11 @@ export function ChatComposer({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <AgentSelector
+            agent={agent}
+            onAgentChange={onAgentChange}
+            isEmpty={isEmpty}
+          />
           <ModelSelector
             model={model}
             effortIndex={effortIndex}

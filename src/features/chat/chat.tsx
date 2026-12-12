@@ -1,3 +1,4 @@
+import type { AgentId } from "./agents";
 import { ChatAttachmentCard } from "#/features/chat/chat-attachment";
 import {
   attachmentPreview,
@@ -57,6 +58,7 @@ export function Chat({
   opening: boolean;
 }) {
   const [title, setTitle] = useState<string>();
+  const [agent, setAgent] = useState<AgentId>();
   const [model, setModel] = useState<ChatModel>(chatModels[0]);
   const [effortIndex, setEffortIndex] = useState(0);
   const effort = model.efforts[effortIndex];
@@ -66,6 +68,7 @@ export function Chat({
   const [revising, setRevising] = useState(false);
   const [restored, setRestored] = useState(false);
   const revisionRun = useRef<{
+    agent: AgentId | undefined;
     model: string;
     effort: string;
     finished: boolean;
@@ -95,6 +98,7 @@ export function Chat({
             runId: input.runId,
             options: revisionRun.current
               ? {
+                  agent: revisionRun.current.agent,
                   model: revisionRun.current.model,
                   effort: revisionRun.current.effort,
                 }
@@ -195,6 +199,7 @@ export function Chat({
     }
 
     const run = {
+      agent,
       model: model.id,
       effort,
       finished: false,
@@ -310,6 +315,8 @@ export function Chat({
         autoFocus={!savedChat}
         isLoading={isLoading}
         disabled={revising || saving || saveFailed || opening || auth.isPending}
+        agent={agent}
+        onAgentChange={setAgent}
         model={model}
         effortIndex={effortIndex}
         onModelChange={setModel}
@@ -366,7 +373,7 @@ export function Chat({
               }
             : text;
           void sendMessage(content, {
-            body: { model: model.id, effort, requestTitle },
+            body: { agent, model: model.id, effort, requestTitle },
           }).catch(showReplyError);
           setDraft("");
         }}
