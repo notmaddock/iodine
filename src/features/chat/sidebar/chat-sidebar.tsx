@@ -24,6 +24,18 @@ import type { ChatSummary } from "#/features/chat/chat-history";
 import type { AuthControls } from "#/features/auth/use-auth";
 import { Link } from "@tanstack/react-router";
 import { SquarePenIcon } from "lucide-react";
+import type { MouseEvent } from "react";
+
+function isPlainClick(event: MouseEvent) {
+  return (
+    event.button === 0 &&
+    !event.defaultPrevented &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
 
 export function ChatSidebar({
   auth,
@@ -81,16 +93,7 @@ export function ChatSidebar({
                     params={{ chatId: id }}
                     disabled={busy || pendingId === id}
                     onClick={(event) => {
-                      if (
-                        busy ||
-                        pendingId === id ||
-                        event.button !== 0 ||
-                        event.defaultPrevented ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
+                      if (busy || pendingId === id || !isPlainClick(event))
                         return;
                       setOpenMobile(false);
                     }}
@@ -134,16 +137,7 @@ export function ChatSidebar({
                   to="/"
                   disabled={busy}
                   onClick={(event) => {
-                    if (
-                      busy ||
-                      event.button !== 0 ||
-                      event.defaultPrevented ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
+                    if (busy || !isPlainClick(event)) return;
                     onNewChat();
                     setOpenMobile(false);
                   }}
